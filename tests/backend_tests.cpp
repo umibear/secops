@@ -733,6 +733,60 @@ private slots:
         QCOMPARE(desk.network.asked("api.first.org/"), 3);
     }
 
+    void leavesFirstAloneWhenToldToSlowDown() {
+        Desk desk;
+        Backend &backend = *desk.backend;
+        const auto state = [&] { return backend.detail().value("epss").toMap().value("state").toString(); };
+        desk.network.answer("api.first.org/data/v1/epss", "slow down", 429);
+        backend.showDetail("kev", rowOf(backend.kev(), "kev:CVE-2026-151754"));
+        QCOMPARE(state(), QString("waiting"));
+        QCOMPARE(desk.network.asked("api.first.org/"), 1);
+
+        // Neither that CVE nor another is asked for until an hour has passed.
+        desk.network.answer("api.first.org/data/v1/epss", fixture("epss.json"));
+        backend.showDetail("kev", rowOf(backend.kev(), "kev:CVE-2026-151754"));
+        backend.showDetail("kev", rowOf(backend.kev(), "kev:CVE-2026-133146"));
+        QCOMPARE(state(), QString("waiting"));
+        QCOMPARE(desk.network.asked("api.first.org/"), 1);
+
+        desk.now += 3601;
+        backend.showDetail("kev", rowOf(backend.kev(), "kev:CVE-2026-151754"));
+        QCOMPARE(state(), QString("known"));
+        QCOMPARE(desk.network.asked("api.first.org/"), 2);
+    }
+
+    void asksOnceForAScoreStillOnItsWay() {
+        // FIRST takes its time: the answer is held until the test lets it go.
+        class SlowFirst : public FakeTransport {
+        public:
+            QList<std::function<void()>> held;
+            void get(const Request &request, Done done) override {
+                if (request.url.host() != "api.first.org")
+                    return FakeTransport::get(request, done);
+                FakeTransport::get(request, [this, done](const Response &response) { held << [done, response] { done(response); }; });
+            }
+        };
+        QTemporaryDir dir;
+        Store store(dir.filePath("secops.db"));
+        SlowFirst network;
+        network.serveFixtures();
+        network.answer("api.first.org/data/v1/epss", fixture("epss.json"));
+        qint64 now = fixtureMorning();
+        Backend backend(&store, &network, [&] { return now; });
+        backend.refresh();
+        const int row = rowOf(backend.kev(), "kev:CVE-2026-151754");
+
+        backend.showDetail("kev", row);
+        backend.closeDetail();
+        backend.showDetail("kev", row);
+        QCOMPARE(network.asked("api.first.org/"), 1);
+        QCOMPARE(backend.detail().value("epss").toMap().value("state").toString(), QString("asking"));
+
+        QCOMPARE(network.held.size(), 1);
+        network.held.takeFirst()();
+        QCOMPARE(backend.detail().value("epss").toMap().value("state").toString(), QString("known"));
+    }
+
     void asksNothingWhileOffline() {
         // Filled, closed, and opened again without fetching, as --offline does.
         Desk desk;

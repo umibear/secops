@@ -155,6 +155,7 @@ Popup {
                     case "asking": return qsTr("asking FIRST…")
                     case "unknown": return qsTr("FIRST has no score for it")
                     case "failed": return qsTr("FIRST did not answer")
+                    case "waiting": return qsTr("FIRST asked us to slow down")
                     default: return qsTr("not fetched yet")
                     }
                 }

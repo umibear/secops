@@ -18,7 +18,7 @@
 
 namespace {
 
-const qint64 day = 86400;
+const qint64 hour = 3600, day = 86400;
 // The most rows a list is given; past this nobody is reading any more.
 const int mostRows = 300;
 
@@ -999,9 +999,13 @@ void Backend::buildDetail(const QString &cve) {
     const bool fresh = !kept.isEmpty() && m_clock() - kept.value("at").toInteger() < day;
     QVariantMap epss = kept.toVariantMap();
     epss.insert("state", kept.isEmpty() ? "none" : kept.contains("score") ? "known" : "unknown");
-    const bool ask = !fresh && m_fetching;
+    // FIRST is a source like the others: told to slow down, it is left alone.
+    const bool blocked = m_store->value("blocked:epss").toLongLong() > m_clock();
+    const bool ask = !fresh && m_fetching && !blocked;
     if (ask && kept.isEmpty())
         epss.insert("state", "asking");
+    else if (blocked && kept.isEmpty())
+        epss.insert("state", "waiting");
     detail.insert("epss", epss);
 
     // Shown before FIRST is asked: its answer is written into what is shown.
@@ -1012,6 +1016,10 @@ void Backend::buildDetail(const QString &cve) {
 }
 
 void Backend::askEpss(const QString &cve) {
+    // One that is being asked for is not asked for again.
+    if (m_epssAsking.contains(cve))
+        return;
+    m_epssAsking.insert(cve);
     Request request;
     request.url = QUrl("https://api.first.org/data/v1/epss");
     request.url.setQuery(QUrlQuery{{"cve", cve}});
@@ -1020,6 +1028,10 @@ void Backend::askEpss(const QString &cve) {
     m_transport->get(request, [self = QPointer<Backend>(this), cve](const Response &response) {
         if (!self)
             return;
+        self->m_epssAsking.remove(cve);
+        const bool slowDown = response.status == 403 || response.status == 429;
+        if (slowDown)
+            self->m_store->setValue("blocked:epss", QString::number(self->m_clock() + hour));
         const auto score = response.status == 200 ? Parse::epss(response.body, cve) : std::nullopt;
         QVariantMap epss;
         if (score) {
@@ -1032,7 +1044,7 @@ void Backend::askEpss(const QString &cve) {
             // What was known before still is; with nothing known, say it failed.
             epss = self->m_detail.value("epss").toMap();
             if (epss.value("state") == "asking")
-                epss.insert("state", "failed");
+                epss.insert("state", slowDown ? "waiting" : "failed");
         }
         if (self->m_detail.value("cve") != cve)
             return;

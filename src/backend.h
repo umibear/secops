@@ -241,6 +241,8 @@ private:
     bool m_unreadOnly = false;
     // Rows read since the lists last left the read ones out.
     QSet<QString> m_lingering;
+    // The CVEs whose scores FIRST is being asked for just now.
+    QSet<QString> m_epssAsking;
     QSet<QString> m_unfolded;
 
     int m_headlines = 0, m_headlinesShown = 0, m_fresh = 0;
