@@ -5,11 +5,11 @@ set -euo pipefail
 # build/sanitize and runs the tests there: a read past the end of something, a
 # use after it was freed or an operation the language leaves undefined stops
 # the test that made it. Arguments go to ctest, as with bin/test, and the tests
-# want a session bus just the same (dbus-run-session -- bin/sanitize).
+# get the same bus of their own.
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cmake -S "$root" -B "$root/build/sanitize" -DSECOPS_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo >/dev/null
 cmake --build "$root/build/sanitize" -j"$(nproc)"
 # Qt and the font libraries keep what they allocated until the process ends,
 # which the leak check would report in every test.
 ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1 QT_QPA_PLATFORM=offscreen \
-  ctest --test-dir "$root/build/sanitize" --output-on-failure --no-tests=error "$@"
+  dbus-run-session --config-file="$root/tests/bus.conf" -- ctest --test-dir "$root/build/sanitize" --output-on-failure --no-tests=error "$@"

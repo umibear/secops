@@ -107,7 +107,7 @@ private slots:
     void initTestCase() {
         qDBusRegisterMetaType<Rgb>();
         // No session bus is a failure, not a skip: nothing here would be tested.
-        QVERIFY2(QDBusConnection::sessionBus().isConnected(), "the tests need a session bus: dbus-run-session");
+        QVERIFY2(QDBusConnection::sessionBus().isConnected(), "the tests need a session bus: bin/test starts one");
         m_bus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, "portal");
         m_service = "org.secops.tests.p" + QString::number(QCoreApplication::applicationPid());
         QVERIFY(m_bus.registerService(m_service));

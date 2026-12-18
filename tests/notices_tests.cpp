@@ -71,7 +71,7 @@ private slots:
         // English from the app's own catalog, so "1 CVE" is not "1 CVEs".
         m_translator = std::make_unique<Translator>(m_dir.path() + "/language");
         QCoreApplication::installTranslator(m_translator.get());
-        QVERIFY2(QDBusConnection::sessionBus().isConnected(), "the tests need a session bus: dbus-run-session");
+        QVERIFY2(QDBusConnection::sessionBus().isConnected(), "the tests need a session bus: bin/test starts one");
         m_bus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, "notifications");
         m_service = "org.secops.tests.n" + QString::number(QCoreApplication::applicationPid());
         QVERIFY(m_bus.registerService(m_service));

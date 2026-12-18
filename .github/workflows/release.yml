@@ -45,7 +45,7 @@ jobs:
           aqt install-qt linux desktop 6.12.1 linux_gcc_64 -O "$HOME/qt" --archives icu qtbase qtdeclarative qtsvg qtwayland
 
       - name: Build, test and package
-        run: QMAKE="$HOME/qt/6.12.1/gcc_64/bin/qmake" dbus-run-session -- bin/appimage
+        run: QMAKE="$HOME/qt/6.12.1/gcc_64/bin/qmake" bin/appimage
 
       - name: Check the tag is the version the app reports
         if: github.ref_type == 'tag'

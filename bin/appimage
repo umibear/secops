@@ -8,8 +8,8 @@ set -euo pipefail
 # rolling distribution runs there and on little else.
 #
 # Needs cmake, a compiler, curl, file, patchelf, and a Qt 6: the one whose qmake is named
-# in QMAKE, else the first qmake6 or qmake on PATH. Run it under a session bus
-# (dbus-run-session), as the tests it runs first need one.
+# in QMAKE, else the first qmake6 or qmake on PATH, and dbus-run-session for
+# the tests it runs first.
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 work="$root/build/appimage"
@@ -39,7 +39,8 @@ fetch linuxdeploy-plugin-qt-x86_64.AppImage \
 cmake -S "$root" -B "$work/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$qt" -DCMAKE_INSTALL_PREFIX=/usr >/dev/null
 cmake --build "$work/build" -j"$(nproc)"
 # What ships is what was tested: the same build, against the Qt it carries.
-QT_QPA_PLATFORM=offscreen ctest --test-dir "$work/build" --output-on-failure --no-tests=error
+QT_QPA_PLATFORM=offscreen dbus-run-session --config-file="$root/tests/bus.conf" -- \
+  ctest --test-dir "$work/build" --output-on-failure --no-tests=error
 
 rm -rf "$appdir"
 DESTDIR="$appdir" cmake --install "$work/build" >/dev/null

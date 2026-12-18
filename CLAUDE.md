@@ -125,9 +125,12 @@ Everything shown comes from the network, so all of it is handled as untrusted in
 - `QFINDTESTDATA` takes a path from the repository root (`"tests/fixtures/kev.json"`).
   One relative to the test's own file passes here and fails in a package build,
   which rewrites the paths the compiler records.
-- Tests that talk D-Bus serve their own names on the session bus. No bus fails
-  them rather than skipping, so run them as CI does where there is none:
-  `dbus-run-session -- bin/test`.
+- Tests that talk D-Bus serve their own names on a session bus of the tests'
+  own, which `bin/test` starts from `tests/bus.conf`. That bus starts no
+  services, so nothing of the desktop's answers a test or is started by one. A
+  test binary run by hand wants the same: `dbus-run-session
+  --config-file=tests/bus.conf -- build/store_tests`. No bus fails a test
+  rather than skipping it.
 
 - Tests never touch the network or the user's data. Fetchers are tested against
   answers under `tests/fixtures/`, and the store resolves its directory through

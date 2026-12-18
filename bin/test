@@ -2,6 +2,9 @@
 set -euo pipefail
 
 # Arguments go to ctest, so `bin/test -V` shows every Qt test function as it runs.
+# The tests get a session bus of their own that starts nothing (tests/bus.conf),
+# the same on a desktop as in CI, and never see the desktop's.
 root="$(cd "$(dirname "$0")/.." && pwd)"
 "$root/bin/build"
-QT_QPA_PLATFORM=offscreen ctest --test-dir "$root/build" --output-on-failure --no-tests=error "$@"
+QT_QPA_PLATFORM=offscreen dbus-run-session --config-file="$root/tests/bus.conf" -- \
+  ctest --test-dir "$root/build" --output-on-failure --no-tests=error "$@"

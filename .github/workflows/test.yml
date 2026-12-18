@@ -37,7 +37,7 @@ jobs:
 
       - name: Install the build and test dependencies
         # SecOps has no recipe in omarchy-pkgs to read these from, so the list lives here; a new dependency is added in the commit that needs it. The container has no fonts, and the window test lays out text, hence the font. Clang, compiler-rt and llvm are the fuzzer's.
-        run: pacman -S --noconfirm --needed base-devel clang cmake compiler-rt dbus hicolor-icon-theme llvm qt6-base qt6-declarative qt6-svg qt6-wayland xdg-desktop-portal ttf-dejavu
+        run: pacman -S --noconfirm --needed base-devel clang cmake compiler-rt dbus hicolor-icon-theme llvm qt6-base qt6-declarative qt6-svg qt6-wayland ttf-dejavu
 
       - name: Set up a user and a locale like a desktop's
         # Root can read any file, so tests about unreadable ones need an ordinary user, with a second group for tests that change a file's group; and the container generates no locale.
@@ -50,7 +50,7 @@ jobs:
           locale-gen
 
       - name: Build and test
-        run: su tester -c 'LANG=en_US.UTF-8 dbus-run-session -- ${{ matrix.run }}'
+        run: su tester -c 'LANG=en_US.UTF-8 ${{ matrix.run }}'
 
       # The input a fuzz run stopped at, to run again where it can be looked into.
       - name: Keep what the fuzzer found
