@@ -16,6 +16,5 @@
         <file>format.js</file>
         <file alias="secops.svg">../share/secops.svg</file>
         <file>i18n/en.json</file>
-        <file>i18n/da.json</file>
     </qresource>
 </RCC>

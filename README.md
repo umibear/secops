@@ -135,6 +135,10 @@ A security problem goes through [a private report](SECURITY.md) instead.
 A pull request is one change with `bin/test` passing; `CLAUDE.md` has the rules
 the code is held to.
 
+SecOps follows the desktop's language and speaks English so far. A translation
+is a copy of `src/i18n/en.json` named for the language (`fi.json`, `pt-BR.json`)
+with the values translated; `bin/test` checks it against the English one.
+
 ## License
 
 MIT, in `LICENSE`. The AppImage also carries Qt under the LGPL and the other
