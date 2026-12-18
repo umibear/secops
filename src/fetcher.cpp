@@ -292,7 +292,8 @@ Fetcher::Feed Fetcher::custom(const QString &address) {
         labels.removeLast();
     if (labels.size() > 1 && second.contains(labels.last()))
         labels.removeLast();
-    const bool numbers = host.contains(':') || host.back().isDigit();
+    // A store edited by hand may hold something that is no address at all.
+    const bool numbers = host.contains(':') || (!host.isEmpty() && host.back().isDigit());
     Feed feed;
     feed.id = "feed:" + QString::fromLatin1(QCryptographicHash::hash(address.toUtf8(), QCryptographicHash::Sha1).toHex().left(12));
     feed.code = (numbers || labels.isEmpty() ? host : labels.last()).toUpper().left(10);

@@ -271,6 +271,9 @@ private slots:
         QCOMPARE(Fetcher::custom("https://www.news.co.uk/feed").code, QString("NEWS"));
         QCOMPARE(Fetcher::custom("http://192.168.1.20:8080/rss").code, QString("192.168.1."));
         QCOMPARE(Fetcher::custom("https://averyveryverylongname.example/rss").code, QString("AVERYVERYV"));
+        // What is no address has no name to go by, and is still told apart.
+        QCOMPARE(Fetcher::custom("not an address").code, QString());
+        QVERIFY(Fetcher::custom("").id != Fetcher::custom("not an address").id);
 
         fetcher.fetchDue();
         QCOMPARE(network.asked("blog.vendor.example/feed.atom"), 1);
