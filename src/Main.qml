@@ -68,6 +68,8 @@ ApplicationWindow {
             return qsTr("nothing matches “%1”").arg(backend.search)
         if (total === 0 && backend.busy)
             return qsTr("fetching…")
+        if (backend.unreadOnly && total !== 0)
+            return qsTr("nothing unread")
         return what
     }
     function levelColor(level) {
@@ -101,6 +103,7 @@ ApplicationWindow {
     Shortcut { sequence: "5"; enabled: win.keys; onActivated: win.pane = "ctf" }
     Shortcut { sequence: "A"; enabled: win.keys; onActivated: backend.markAllRead(win.pane) }
     Shortcut { sequence: "Shift+A"; enabled: win.keys; onActivated: backend.markEverythingRead() }
+    Shortcut { sequence: "U"; enabled: win.keys; onActivated: backend.toggleUnreadOnly() }
     Shortcut { sequences: ["R", "F5"]; enabled: win.keys; onActivated: backend.refresh() }
     Shortcut { sequence: "F"; enabled: win.keys; onActivated: filters.open() }
     Shortcut { sequences: ["/", "Ctrl+F"]; enabled: win.keys; onActivated: searchField.forceActiveFocus() }
@@ -368,7 +371,8 @@ ApplicationWindow {
                             delegate: VulnRow { }
                             onPicked: win.pane = "vulns"
                             emptyText: win.emptyText(backend.ecosystems.length === 0 ? qsTr("pick an ecosystem above")
-                                                                                     : qsTr("no advisories to show"), 0)
+                                                                                     : qsTr("no advisories to show"),
+                                                     backend.ecosystems.length)
                         }
                     }
                 }
@@ -525,6 +529,8 @@ ApplicationWindow {
                 entries: [
                     { name: "help", keys: "?", label: qsTr("shortcuts"), run: function() { help.open() } },
                     { name: "filters", keys: "F", label: qsTr("filters"), run: function() { filters.open() } },
+                    { name: "unread", keys: "U", label: qsTr("unread only"), on: backend.unreadOnly,
+                      run: function() { backend.toggleUnreadOnly() } },
                     { name: "refresh", keys: "R", label: backend.busy ? qsTr("fetching…") : qsTr("fetch"),
                       run: function() { backend.refresh() } },
                     { name: "read", keys: "A", label: qsTr("mark pane read"),
@@ -694,6 +700,7 @@ ApplicationWindow {
                     { keys: "Space", action: qsTr("Mark read or unread") },
                     { keys: "A", action: qsTr("Mark the whole pane read") },
                     { keys: "⇧A", action: qsTr("Mark every pane read") },
+                    { keys: "U", action: qsTr("Show only what is unread, or everything") },
                     { keys: "/", action: qsTr("Search everything") },
                     { keys: "F", action: qsTr("Choose topics, your watchlist and ecosystems") },
                     { keys: "R", action: qsTr("Fetch what is new") },

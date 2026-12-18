@@ -278,6 +278,56 @@ private slots:
         QCOMPARE(desk.backend->unreadNews() + desk.backend->unreadVulns() + desk.backend->unreadKev(), 0);
     }
 
+    void leavesOutWhatHasBeenRead() {
+        Desk desk;
+        Backend &backend = *desk.backend;
+        const int all = backend.kev()->count();
+        QCOMPARE(all, 7);
+        QCOMPARE(backend.unreadKev(), 5);
+        const int headlines = backend.news()->count();
+
+        QSignalSpy changed(&backend, &Backend::filtersChanged);
+        backend.toggleUnreadOnly();
+        QVERIFY(backend.unreadOnly());
+        QCOMPARE(changed.count(), 1);
+        QCOMPARE(backend.kev()->count(), 5);
+        QCOMPARE(column(backend.kev(), "read").count("true"), 0);
+        QCOMPARE(backend.news()->count(), backend.unreadNews());
+        QCOMPARE(backend.vulns()->count(), backend.unreadVulns());
+
+        // A row read while they are left out keeps its place, read, and can
+        // be brought back; the next fetch asked for takes it away.
+        const QString first = backend.kev()->get(0).value("key").toString();
+        backend.toggleRead("kev", 0);
+        QCOMPARE(backend.kev()->count(), 5);
+        QCOMPARE(backend.kev()->get(0).value("key").toString(), first);
+        QCOMPARE(backend.kev()->get(0).value("read").toBool(), true);
+        QCOMPARE(backend.unreadKev(), 4);
+        backend.openInBrowser("news", 0);
+        QCOMPARE(backend.news()->get(0).value("read").toBool(), true);
+        backend.refresh();
+        QCOMPARE(backend.kev()->count(), 4);
+        QVERIFY(backend.kev()->indexOf(first) < 0);
+        QCOMPARE(backend.news()->count(), backend.unreadNews());
+
+        // Marking a pane read is asking for it to empty.
+        backend.markAllRead("kev");
+        QCOMPARE(backend.kev()->count(), 0);
+        // A search reaches what was read all the same.
+        backend.setSearch("barracuda");
+        QVERIFY(backend.kev()->count() > 0);
+        backend.setSearch("");
+        QCOMPARE(backend.kev()->count(), 0);
+
+        // Kept between runs, and turned off again everything is back.
+        desk.reopen();
+        QVERIFY(desk.backend->unreadOnly());
+        QCOMPARE(desk.backend->kev()->count(), 0);
+        desk.backend->toggleUnreadOnly();
+        QCOMPARE(desk.backend->kev()->count(), all);
+        QCOMPARE(desk.backend->news()->count(), headlines);
+    }
+
     void aReplyBringsAThreadBack() {
         Desk desk;
         Backend &backend = *desk.backend;

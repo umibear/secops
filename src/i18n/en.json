@@ -88,6 +88,7 @@
   "Search  /": "Search  /",
   "Search everything": "Search everything",
   "Show everything about the row's CVE": "Show everything about the row's CVE",
+  "Show only what is unread, or everything": "Show only what is unread, or everything",
   "Show or hide the shortcuts": "Show or hide the shortcuts",
   "THREAT INTEL": "THREAT INTEL",
   "The record in the National Vulnerability Database": "The record in the National Vulnerability Database",
@@ -122,6 +123,7 @@
   "not fetched yet": "not fetched yet",
   "nothing added in the last three months": "nothing added in the last three months",
   "nothing matches “%1”": "nothing matches “%1”",
+  "nothing unread": "nothing unread",
   "now": "now",
   "online": "online",
   "onsite": "onsite",
@@ -129,5 +131,6 @@
   "pick an ecosystem above": "pick an ecosystem above",
   "shortcuts": "shortcuts",
   "the answer was too large": "the answer was too large",
+  "unread only": "unread only",
   "updating…": "updating…"
 }

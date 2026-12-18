@@ -130,6 +130,7 @@ Backend::Backend(Store *store, Transport *transport, Clock clock, QObject *paren
     m_words = m_store->list("words");
     m_ecosystems = m_store->list("ecosystems", Fetcher::defaultEcosystems());
     m_allSeverities = m_store->value("allSeverities") == "1";
+    m_unreadOnly = m_store->value("unreadOnly") == "1";
     m_fetcher.setEcosystems(m_ecosystems);
 
     connect(&m_fetcher, &Fetcher::saved, this, [this](const QString &kind) {
@@ -176,6 +177,10 @@ void Backend::scheduleNextFetch() {
 void Backend::refresh() {
     m_now = m_clock();
     emit nowChanged();
+    if (!m_lingering.isEmpty()) {
+        m_lingering.clear();
+        rebuildWatched();
+    }
     m_fetching = true;
     m_fetcher.fetchDue(true);
     if (m_started)
@@ -199,6 +204,30 @@ void Backend::setActive(bool active) {
 
 RowModel *Backend::model(const QString &pane) {
     return pane == "news" ? &m_news : pane == "vulns" ? &m_vulns : pane == "kev" ? &m_kev : pane == "ctf" ? &m_ctf : nullptr;
+}
+
+void Backend::toggleUnreadOnly() {
+    m_unreadOnly = !m_unreadOnly;
+    m_lingering.clear();
+    m_store->setValue("unreadOnly", m_unreadOnly ? "1" : "0");
+    emit filtersChanged();
+    rebuildWatched();
+}
+
+// Whether a row is read and the lists are leaving those out.
+bool Backend::leftOut(const QVariantMap &row, const QList<QVariantMap> &children) const {
+    if (!m_unreadOnly || !m_search.isEmpty() || !row.value("read").toBool())
+        return false;
+    if (m_lingering.contains(row.value("key").toString()))
+        return false;
+    return std::none_of(children.begin(), children.end(),
+                        [this](const QVariantMap &child) { return m_lingering.contains(child.value("key").toString()); });
+}
+
+// A row the user has just dealt with keeps its place.
+void Backend::linger(const QVariantMap &row) {
+    if (m_unreadOnly)
+        m_lingering.insert(row.value("key").toString());
 }
 
 void Backend::toggleNotify() {
@@ -358,6 +387,8 @@ void Backend::rebuildNews() {
         });
     }
 
+    entries.removeIf([this](const Entry &entry) { return leftOut(entry.row, entry.children); });
+
     std::stable_sort(entries.begin(), entries.end(), [](const Entry &a, const Entry &b) {
         return a.row.value("t").toLongLong() > b.row.value("t").toLongLong();
     });
@@ -447,7 +478,8 @@ void Backend::rebuildVulns() {
             {"child", false},
             {"watched", watched},
         };
-        entries << entry;
+        if (!leftOut(entry.row, entry.children))
+            entries << entry;
     }
     if (entries.size() > mostRows)
         entries.resize(mostRows);
@@ -477,6 +509,8 @@ void Backend::rebuildKev() {
             flaw = flaw.mid(vendor.size() + product.size() + 2);
         const bool watched = watching.match(vendor + ' ' + product + ' ' + item.title).hasMatch();
         watchedRows += watched && !item.read ? 1 : 0;
+        if (leftOut({{"key", item.id}, {"read", item.read}}))
+            continue;
         rows << QVariantMap{
             {"key", item.id},
             {"kind", "kev"},
@@ -577,6 +611,7 @@ void Backend::openInBrowser(const QString &pane, int index) {
     if (row.isEmpty())
         return;
     const QString url = row.value("url").toString();
+    linger(row);
     m_store->setRead(row.value("ids").toStringList(), true);
     rebuild(pane);
     // The store only holds web links, and this is where one is acted on, so
@@ -591,6 +626,7 @@ void Backend::toggleRead(const QString &pane, int index) {
     const QStringList ids = row.value("ids").toStringList();
     if (ids.isEmpty())
         return;
+    linger(row);
     m_store->setRead(ids, !row.value("read").toBool());
     rebuild(pane);
 }
@@ -715,6 +751,7 @@ bool Backend::showDetail(const QString &pane, int index) {
         return false;
     // A row that is one thing has been looked at; one that holds several has not.
     if (!row.value("group").toBool()) {
+        linger(row);
         m_store->setRead(row.value("ids").toStringList(), true);
         rebuild(pane);
     }

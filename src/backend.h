@@ -38,6 +38,8 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantList ecosystemList READ ecosystemList CONSTANT)
     Q_PROPERTY(QStringList ecosystems READ ecosystems NOTIFY filtersChanged)
     Q_PROPERTY(bool allSeverities READ allSeverities NOTIFY filtersChanged)
+    // Whether the lists leave out what has been read.
+    Q_PROPERTY(bool unreadOnly READ unreadOnly NOTIFY filtersChanged)
     // Whether the desktop is told of a new exploited CVE or watchlist match.
     Q_PROPERTY(bool notify READ notify NOTIFY filtersChanged)
 
@@ -95,6 +97,7 @@ public:
     QVariantList ecosystemList() const;
     QStringList ecosystems() const { return m_ecosystems; }
     bool allSeverities() const { return m_allSeverities; }
+    bool unreadOnly() const { return m_unreadOnly; }
     bool notify() const { return m_announcer.enabled(); }
 
     int headlines() const { return m_headlines; }
@@ -142,6 +145,10 @@ public:
     Q_INVOKABLE void removeWord(const QString &word);
     Q_INVOKABLE void toggleEcosystem(const QString &ecosystem);
     Q_INVOKABLE void toggleAllSeverities();
+    // Leaves what has been read out of every list. A row read while this is
+    // on stays where it is until the next fetch the user asks for, so the
+    // list does not move under the hand; a search still reaches everything.
+    Q_INVOKABLE void toggleUnreadOnly();
     Q_INVOKABLE void toggleNotify();
 
 signals:
@@ -165,6 +172,8 @@ private:
     void rebuildIntel();
     void rebuildWatched();
     QRegularExpression watchlist() const { return Watch::pattern(m_words); }
+    bool leftOut(const QVariantMap &row, const QList<QVariantMap> &children = {}) const;
+    void linger(const QVariantMap &row);
     void scheduleNextFetch();
     void buildDetail(const QString &cve);
     void askEpss(const QString &cve);
@@ -188,6 +197,9 @@ private:
     QString m_search;
     QStringList m_topics, m_words, m_ecosystems;
     bool m_allSeverities = false;
+    bool m_unreadOnly = false;
+    // Rows read since the lists last left the read ones out.
+    QSet<QString> m_lingering;
     QSet<QString> m_unfolded;
 
     int m_headlines = 0, m_headlinesShown = 0, m_fresh = 0;

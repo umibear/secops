@@ -570,6 +570,16 @@ private slots:
         QTest::keyClick(window, Qt::Key_A, Qt::ShiftModifier);
         QCOMPARE(backend.unreadNews() + backend.unreadVulns() + backend.unreadKev(), 0);
 
+        // U leaves out what has been read, and says so where a list is then empty.
+        QCOMPARE(backend.unreadKev(), 0);
+        QTest::keyClick(window, Qt::Key_U);
+        QVERIFY(backend.unreadOnly());
+        QCOMPARE(kevList->property("count").toInt(), 0);
+        QCOMPARE(kevList->property("emptyText").toString(), QString("nothing unread"));
+        QTest::keyClick(window, Qt::Key_U);
+        QVERIFY(!backend.unreadOnly());
+        QCOMPARE(kevList->property("count").toInt(), 7);
+
         // The keys along the bottom are clicked as well as pressed.
         backend.toggleRead("kev", 0);
         QCOMPARE(backend.unreadKev(), 1);
