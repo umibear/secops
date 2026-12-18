@@ -65,7 +65,8 @@ private slots:
         QCOMPARE(desk.backend->kev()->count(), 7); // the eighth was added in 2021
         QCOMPARE(desk.backend->kevTotal(), 8);
         QCOMPARE(desk.backend->kevWeek(), 5);
-        QCOMPARE(desk.backend->unreadKev(), 7);
+        // Two of the seven are older than a week, and a first fetch brings those read.
+        QCOMPARE(desk.backend->unreadKev(), 5);
         QCOMPARE(desk.backend->infocon(), QString("green"));
         QCOMPARE(desk.backend->botnets(), 1);
         QCOMPARE(desk.backend->portsDate(), QString("2026-12-17"));
@@ -250,7 +251,7 @@ private slots:
         // The groups' folded posts are read too.
         QCOMPARE(backend.news()->get(rowOf(backend.news(), jena)).value("unread").toInt(), 0);
         // Only that list.
-        QCOMPARE(backend.unreadKev(), 7);
+        QCOMPARE(backend.unreadKev(), 5);
 
         backend.markAllRead("kev");
         QCOMPARE(backend.unreadKev(), 0);
@@ -363,7 +364,7 @@ private slots:
 
         backend.activate("kev", 0);
         QCOMPARE(desk.opened, QList<QUrl>{QUrl("https://nvd.nist.gov/vuln/detail/CVE-2026-133146")});
-        QCOMPARE(backend.unreadKev(), 6);
+        QCOMPARE(backend.unreadKev(), 4);
     }
 
     void aSearchLooksThroughEverything() {

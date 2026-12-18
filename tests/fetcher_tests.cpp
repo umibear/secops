@@ -140,6 +140,44 @@ private slots:
         QCOMPARE(network.header("ctftime.org", "If-None-Match"), QByteArray());
     }
 
+    void aFirstFetchBringsOnlyTheLastWeekUnread() {
+        QTemporaryDir dir;
+        Store store(dir.filePath("secops.db"));
+        FakeTransport network;
+        network.serveFixtures();
+        qint64 now = fixtureMorning();
+        Fetcher fetcher(&store, &network, [&] { return now; });
+        fetcher.setEcosystems({"npm"});
+        fetcher.fetchDue();
+
+        // Everything is there, and what is older than a week is already read.
+        const qint64 week = now - 7 * 24 * 3600;
+        for (const char *kind : {"kev", "news", "oss", "advisory"}) {
+            for (const Item &item : store.items(kind))
+                QCOMPARE(item.read, item.time < week);
+        }
+        QString old;
+        int read = 0;
+        for (const Item &item : store.items("kev")) {
+            read += item.read;
+            if (item.read)
+                old = item.id;
+        }
+        QCOMPARE(store.items("kev").size(), 8);
+        QCOMPARE(read, 3);
+
+        // Only the first time: what the user marks unread again stays so
+        // when the catalog is next fetched.
+        store.setRead({old}, false);
+        now += 3601;
+        network.answer("www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json", fixture("kev.json"));
+        fetcher.fetchDue();
+        read = 0;
+        for (const Item &item : store.items("kev"))
+            read += item.read;
+        QCOMPARE(read, 2);
+    }
+
     void saysWhichSourceCouldNotBeRead() {
         QTemporaryDir dir;
         Store store(dir.filePath("secops.db"));

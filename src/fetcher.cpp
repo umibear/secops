@@ -16,14 +16,27 @@ const int minute = 60, hour = 3600, day = 86400;
 // what a parser keeps raises this, so every source is read in full once more.
 const QString parsers = "1";
 
-// A date ahead of the clock would sit at the top of a list for good.
-QList<Item> notAhead(QList<Item> items, qint64 now) {
+} // namespace
+
+// Saves what a source sent. The first time a source answers, what is older
+// than a week arrives read, so a new installation opens on the week's news
+// and not on three months of it; the rest is still there to read and search.
+void Fetcher::keep(const QString &source, QList<Item> items, qint64 now) {
+    // A date ahead of the clock would sit at the top of a list for good.
     for (Item &item : items)
         item.time = qMin(item.time, now);
-    return items;
-}
+    m_store->save(items);
 
-} // namespace
+    if (!m_store->value("filled:" + source).isEmpty())
+        return;
+    QStringList old;
+    for (const Item &item : std::as_const(items)) {
+        if (item.time < now - 7 * day)
+            old << item.id;
+    }
+    m_store->setRead(old, true);
+    m_store->setValue("filled:" + source, "1");
+}
 
 Fetcher::Fetcher(Store *store, Transport *transport, Clock clock, QObject *parent)
     : QObject(parent), m_store(store), m_transport(transport), m_clock(std::move(clock)) {
@@ -44,7 +57,7 @@ Fetcher::Fetcher(Store *store, Transport *transport, Clock clock, QObject *paren
         const auto items = Parse::ossSecurity(body);
         if (!items)
             return QString();
-        m_store->save(notAhead(*items, now));
+        keep("oss", *items, now);
         m_store->removeOlder("oss", now - 30 * day);
         return QString("oss");
     };
@@ -66,7 +79,7 @@ Fetcher::Fetcher(Store *store, Transport *transport, Clock clock, QObject *paren
             const auto items = Parse::advisories(body, ecosystem);
             if (!items)
                 return QString();
-            m_store->save(notAhead(*items, now));
+            keep("gh:" + ecosystem, *items, now);
             m_store->removeOlder("advisory", now - 180 * day);
             return QString("advisory");
         };
@@ -85,7 +98,7 @@ Fetcher::Fetcher(Store *store, Transport *transport, Clock clock, QObject *paren
         const auto items = Parse::kev(body);
         if (!items)
             return QString();
-        m_store->save(notAhead(*items, now));
+        keep("kev", *items, now);
         return QString("kev");
     };
     add(kev);
@@ -181,11 +194,11 @@ void Fetcher::addFeed(const QString &id, const QString &code, const QString &nam
     feed.name = name;
     feed.interval = 30 * minute;
     feed.url = [url](qint64) { return QUrl(url); };
-    feed.take = [this, code](const QByteArray &body, qint64 now) {
+    feed.take = [this, id, code](const QByteArray &body, qint64 now) {
         const auto items = Parse::feed(body, code);
         if (!items)
             return QString();
-        m_store->save(notAhead(*items, now));
+        keep(id, *items, now);
         m_store->removeOlder("news", now - 30 * day);
         return QString("news");
     };
