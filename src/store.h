@@ -19,7 +19,9 @@ struct Item {
 };
 
 // Everything SecOps keeps between runs, in one SQLite file: the items, which
-// of them were read, and the settings. Used from the GUI thread only.
+// of them were read, and the settings. Used from the GUI thread only. The
+// file carries the version of its tables, and is brought up to this one's
+// when it is opened.
 class Store {
 public:
     // Tests pass a path in a temp directory; the app passes defaultPath().
@@ -56,6 +58,7 @@ public:
 
 private:
     bool run(const QString &sql);
+    void migrate();
 
     QString m_connection;
     QString m_error;

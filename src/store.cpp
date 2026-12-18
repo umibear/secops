@@ -35,6 +35,24 @@ QString likePattern(const QString &search) {
     return '%' + escaped + '%';
 }
 
+// What the tables look like, a step for each change ever made to them. A
+// step takes a store one version up and is never edited once released: the
+// next change is the next step. The file says which version it is at, in
+// SQLite's user_version.
+const QList<QStringList> &migrations() {
+    static const QList<QStringList> steps{
+        {
+            "CREATE TABLE IF NOT EXISTS items ("
+            "id TEXT PRIMARY KEY, kind TEXT NOT NULL, source TEXT NOT NULL, title TEXT NOT NULL, "
+            "url TEXT NOT NULL, time INTEGER NOT NULL, extra TEXT NOT NULL, haystack TEXT NOT NULL, "
+            "read INTEGER NOT NULL DEFAULT 0)",
+            "CREATE INDEX IF NOT EXISTS items_by_kind ON items (kind, time DESC)",
+            "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+        },
+    };
+    return steps;
+}
+
 } // namespace
 
 Store::Store(const QString &path) : m_connection(QUuid::createUuid().toString(QUuid::WithoutBraces)) {
@@ -51,12 +69,40 @@ Store::Store(const QString &path) : m_connection(QUuid::createUuid().toString(QU
     run("PRAGMA synchronous = NORMAL");
     // And the window waits its turn, rather than fail, while that fetch writes.
     run("PRAGMA busy_timeout = 5000");
-    run("CREATE TABLE IF NOT EXISTS items ("
-        "id TEXT PRIMARY KEY, kind TEXT NOT NULL, source TEXT NOT NULL, title TEXT NOT NULL, "
-        "url TEXT NOT NULL, time INTEGER NOT NULL, extra TEXT NOT NULL, haystack TEXT NOT NULL, "
-        "read INTEGER NOT NULL DEFAULT 0)");
-    run("CREATE INDEX IF NOT EXISTS items_by_kind ON items (kind, time DESC)");
-    run("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+    migrate();
+}
+
+// Brings the tables up to this version's, a step at a time, each step whole
+// or not at all. A store from a newer SecOps is left exactly as it is: this
+// run keeps what it fetches in memory, and says that nothing is saved.
+void Store::migrate() {
+    QSqlDatabase db = QSqlDatabase::database(m_connection);
+    const int known = int(migrations().size());
+    int found = 0;
+    {
+        QSqlQuery asked(db);
+        if (asked.exec("PRAGMA user_version") && asked.next())
+            found = asked.value(0).toInt();
+    }
+    if (found > known) {
+        m_error = QString("it was written by a newer SecOps (store version %1, this one reads up to %2)").arg(found).arg(known);
+        db.close();
+        db.setDatabaseName(":memory:");
+        if (!db.open())
+            return;
+        found = 0;
+    }
+    for (int version = found; version < known; ++version) {
+        db.transaction();
+        bool done = true;
+        for (const QString &statement : migrations().at(version))
+            done = done && run(statement);
+        done = done && run(QString("PRAGMA user_version = %1").arg(version + 1));
+        if (!done || !db.commit()) {
+            db.rollback();
+            return;
+        }
+    }
 }
 
 Store::~Store() {

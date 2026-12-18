@@ -1,3 +1,5 @@
+#include <QSqlDatabase>
+#include <QSqlQuery>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -136,6 +138,67 @@ private slots:
         QCOMPARE(store.items("ctf").size(), 1);
         QCOMPARE(store.items("ctf")[0].id, QString("ctf:2"));
         QCOMPARE(store.items("news").size(), 1);
+    }
+
+    void bringsAnOlderStoreUpToDate() {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("secops.db");
+        const auto version = [&path](int set = -1) {
+            int found = -1;
+            {
+                QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", "peek");
+                db.setDatabaseName(path);
+                if (db.open()) {
+                    QSqlQuery query(db);
+                    if (set >= 0)
+                        query.exec(QString("PRAGMA user_version = %1").arg(set));
+                    if (query.exec("PRAGMA user_version") && query.next())
+                        found = query.value(0).toInt();
+                }
+                db.close();
+            }
+            QSqlDatabase::removeDatabase("peek");
+            return found;
+        };
+
+        // A new store is at this version's tables.
+        {
+            Store store(path);
+            QVERIFY(store.ok());
+            store.save({headline("https://example.com/a", 100)});
+            store.setValue("topics", "kept");
+        }
+        const int current = version();
+        QVERIFY(current >= 1);
+
+        // One from before the version was written down has the same tables
+        // and says nothing: it is taken for what it is, and keeps everything.
+        QCOMPARE(version(0), 0);
+        {
+            Store store(path);
+            QVERIFY(store.ok());
+            QCOMPARE(store.items("news").size(), 1);
+            QCOMPARE(store.value("topics"), QString("kept"));
+        }
+        QCOMPARE(version(), current);
+
+        // One from a newer SecOps is not this version's to read or to write:
+        // it says so, and what this run keeps goes no further than memory.
+        QCOMPARE(version(current + 1), current + 1);
+        {
+            Store store(path);
+            QVERIFY(!store.ok());
+            QVERIFY(store.error().contains("newer SecOps"));
+            QCOMPARE(store.items("news").size(), 0);
+            store.save({headline("https://example.com/b", 200)});
+            store.setValue("topics", "changed");
+            QCOMPARE(store.items("news").size(), 1);
+            QVERIFY(!store.ok());
+        }
+        QCOMPARE(version(current), current);
+        Store again(path);
+        QCOMPARE(again.items("news").size(), 1);
+        QCOMPARE(again.value("topics"), QString("kept"));
     }
 
     void putsAPrefixBeforeTheIdsOfOneSource() {
