@@ -173,6 +173,7 @@ declarative, SVG, Wayland), `cmake`, `make` and a C++ compiler.
 ```sh
 bin/build                                  # build/secops
 bin/test                                   # the tests, offscreen and offline
+bin/sanitize                               # the same tests under the address and undefined-behavior sanitizers
 cmake --install build --prefix ~/.local    # into the app launcher
 bin/appimage                               # dist/SecOps-<version>-x86_64.AppImage
 ```

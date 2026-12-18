@@ -27,7 +27,14 @@ target_compile_options(secops_core PUBLIC -Wall -Wextra)
 # a read-only relocation table with nothing left to resolve later, and no
 # executable stack. -DSECOPS_HARDENING=OFF builds without them.
 option(SECOPS_HARDENING "Build with stack, container and linker hardening" ON)
-if(SECOPS_HARDENING)
+# For the tests: every misuse of memory and every undefined operation stops
+# the test that made it. Not for a build anyone runs; it takes the place of
+# the hardening, which the sanitizers do not go with.
+option(SECOPS_SANITIZE "Build with the address and undefined-behavior sanitizers" OFF)
+if(SECOPS_SANITIZE)
+  target_compile_options(secops_core PUBLIC -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
+  target_link_options(secops_core PUBLIC -fsanitize=address,undefined)
+elseif(SECOPS_HARDENING)
   include(CheckCXXCompilerFlag)
   include(CheckPIESupported)
   check_pie_supported()

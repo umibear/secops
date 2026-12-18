@@ -142,6 +142,8 @@ Everything shown comes from the network, so all of it is handled as untrusted in
 # Checking a change
 
 - `bin/test` green, with no compiler or QML warnings.
+- `bin/sanitize` green after any change to C++: the same tests, in a build that
+  stops at a misuse of memory. CI runs both.
 - `/usr/lib/qt6/bin/qmllint --unqualified disable src/*.qml` after any QML change.
 - Look at the window after any change to it, on the current theme, on a light one
   (`--theme catppuccin-latte`), and with an empty `HOME` for the fallback palette.

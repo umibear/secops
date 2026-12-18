@@ -10,8 +10,17 @@ permissions:
 
 jobs:
   test:
-    name: Build and test
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Build and test
+            run: bin/test
+          # The same tests in a build that stops at any misuse of memory.
+          - name: Test under the sanitizers
+            run: bin/sanitize
     # The app ships as an Arch package built against Arch's Qt, so it's tested there.
     container: archlinux:latest
     defaults:
@@ -37,8 +46,5 @@ jobs:
           sed -i 's/^#en_US.UTF-8/en_US.UTF-8/' /etc/locale.gen
           locale-gen
 
-      - name: Build
-        run: su tester -c bin/build
-
-      - name: Test
-        run: su tester -c 'LANG=en_US.UTF-8 dbus-run-session -- bin/test'
+      - name: Build and test
+        run: su tester -c 'LANG=en_US.UTF-8 dbus-run-session -- ${{ matrix.run }}'
