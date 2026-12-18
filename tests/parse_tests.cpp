@@ -151,6 +151,25 @@ private slots:
         QCOMPARE(Parse::feed(longTitle, "X")->first().title.size(), 300);
     }
 
+    void aTitleReadsAsItWasWritten() {
+        // U+202E turns the text after it around and U+2066 sets it apart,
+        // so that a title reads as another than the one written.
+        const QByteArray xml = "<rss><channel><item>"
+            "<title>Patch &#x202E;won&#x202C; for&#x2066; CVE-2026-1&#x2069; today</title>"
+            "<link>https://example.com/a</link><pubDate>Thu, 17 Dec 2026 10:00:00 GMT</pubDate></item></channel></rss>";
+        const auto items = Parse::feed(xml, "X");
+        QVERIFY(items.has_value());
+        QCOMPARE(items->size(), 1);
+        QCOMPARE(items->first().title, QString("Patch won for CVE-2026-1 today"));
+
+        // XML has no way to send a control character; JSON has, and each is a space.
+        const auto events = Parse::ctfs(json("[{'id': 7, 'title': 'Made\\u001b[31mUp\\u0007 CTF\\u202e 2026', "
+                                             "'start': '2026-12-20T10:00:00+00:00', 'finish': '2026-12-21T10:00:00+00:00'}]"));
+        QVERIFY(events.has_value());
+        QCOMPARE(events->size(), 1);
+        QCOMPARE(events->first().title, QString("Made [31mUp CTF 2026"));
+    }
+
     void aFeedThatSendsTooMuchIsCut() {
         const QByteArray date = "<pubDate>Thu, 17 Dec 2026 10:00:00 GMT</pubDate>";
         // A link of no real length is no link, whatever stands beside it.

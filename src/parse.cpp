@@ -23,13 +23,28 @@ struct Entry {
     QString title, link, description, date, guid;
 };
 
+// Text as it will be read: a control character is a space, and the marks
+// that turn the direction of what follows them are left out, so a title
+// cannot be made to read as another than the one that was written.
+QString visible(const QString &text) {
+    QString kept;
+    kept.reserve(text.size());
+    for (const QChar c : text) {
+        const char16_t code = c.unicode();
+        if ((code >= 0x202A && code <= 0x202E) || (code >= 0x2066 && code <= 0x2069))
+            continue;
+        kept += c.category() == QChar::Other_Control ? QChar(' ') : c;
+    }
+    return kept;
+}
+
 QString clean(const QString &text) {
-    return Parse::decodeEntities(text).simplified().left(maxTitle);
+    return visible(Parse::decodeEntities(text)).simplified().left(maxTitle);
 }
 
 // A paragraph rather than a title: the same cleaning, more room.
 QString cleanText(const QString &text) {
-    return Parse::decodeEntities(text).simplified().left(1200);
+    return visible(Parse::decodeEntities(text)).simplified().left(1200);
 }
 
 // "Fri, 18 Dec 2026 11:34:58 +0530" as seconds since the epoch, or 0. Feeds
