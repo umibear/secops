@@ -440,6 +440,10 @@ private slots:
             QCOMPARE(window->size(), QSize(900, 700));
             QCOMPARE(window->property("pane").toString(), QString("kev"));
             QCOMPARE(window->visibility(), QWindow::Windowed);
+            // The third column comes back with what it showed, wherever
+            // the keyboard was.
+            window->setProperty("pane", "ctf");
+            window->setProperty("pane", "news");
             // Filling the screen is kept as that, with the size it had before.
             WindowState state(&store, window);
             window->showMaximized();
@@ -448,15 +452,20 @@ private slots:
         }
         QCOMPARE(store.value("window:size"), QString("900x700"));
         QCOMPARE(WindowState::initial(&store).value("visibility").toInt(), int(QWindow::Maximized));
+        QCOMPARE(store.value("window:pane"), QString("news"));
+        QCOMPARE(store.value("window:side"), QString("ctf"));
         {
             QQmlApplicationEngine engine;
             QQuickWindow *window = open(engine);
             QVERIFY(window);
             QTRY_COMPARE(window->visibility(), QWindow::Maximized);
+            QCOMPARE(window->property("pane").toString(), QString("news"));
+            QCOMPARE(window->property("side").toString(), QString("ctf"));
         }
         // Nothing a damaged store says is taken for a size or a pane.
         store.setValue("window:size", "9x99999");
         store.setValue("window:pane", "elsewhere");
+        store.setValue("window:side", "news");
         store.setValue("window:maximized", "0");
         QCOMPARE(WindowState::initial(&store), QVariantMap());
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
@@ -502,15 +511,19 @@ private slots:
         QVERIFY(QTest::qWaitForWindowActive(window));
         QTRY_VERIFY(backend.active());
 
-        // Wide, every pane shows at once, and the lists hold the backend's rows.
+        // Wide, three columns show at once, the third with the exploited
+        // CVEs, and the lists hold the backend's rows.
         auto *root = window->contentItem();
         auto *newsList = item(root, "newsList");
         auto *kevList = item(root, "kevList");
         QVERIFY(newsList && kevList);
         QCOMPARE(newsList->property("count").toInt(), backend.news()->count());
         QCOMPARE(kevList->property("count").toInt(), 7);
-        for (const char *pane : {"newsPane", "vulnPane", "kevPane", "intelPane", "ctfPane"})
+        for (const char *pane : {"newsPane", "vulnPane", "kevPane"})
             QVERIFY2(item(root, pane)->isVisible(), pane);
+        for (const char *pane : {"intelPane", "ctfPane"})
+            QVERIFY2(!item(root, pane)->isVisible(), pane);
+        QCOMPARE(item(root, "botnets")->property("text").toString(), QString("C2 1 up"));
         QCOMPARE(item(root, "level")->property("text").toString(), QString("● GREEN"));
         QVERIFY(item(root, "status")->property("text").toString().contains("5 KEV added this week · 8 in the catalog"));
         QVERIFY(!item(root, "problems")->isVisible());
@@ -573,12 +586,43 @@ private slots:
 
         QTest::keyClick(window, Qt::Key_A);
         QCOMPARE(backend.unreadKev(), 0);
+        // The third column goes on to its next pane, which takes its place,
+        // and coming back into the column lands on the one it shows.
         QTest::keyClick(window, Qt::Key_Tab);
         QCOMPARE(window->property("pane").toString(), QString("intel"));
+        QVERIFY(item(root, "intelPane")->isVisible());
+        QVERIFY(!item(root, "kevPane")->isVisible());
         QTest::keyClick(window, Qt::Key_Return);
         QCOMPARE(opened.last(), QUrl("https://isc.sans.edu/"));
+        QTest::keyClick(window, Qt::Key_2);
+        QVERIFY(item(root, "intelPane")->isVisible());
+        QTest::keyClick(window, Qt::Key_Tab);
+        QCOMPARE(window->property("pane").toString(), QString("intel"));
+        QTest::keyClick(window, Qt::Key_1);
+        QTest::keyClick(window, Qt::Key_Tab, Qt::ShiftModifier);
+        QCOMPARE(window->property("pane").toString(), QString("intel"));
         QTest::keyClick(window, Qt::Key_Tab, Qt::ShiftModifier);
         QCOMPARE(window->property("pane").toString(), QString("kev"));
+        QTest::keyClick(window, Qt::Key_4);
+        QTest::keyClick(window, Qt::Key_1);
+        QVERIFY(item(root, "intelPane")->isVisible());
+        QTest::keyClick(window, Qt::Key_3);
+        QCOMPARE(window->property("pane").toString(), QString("kev"));
+        QVERIFY(item(root, "kevPane")->isVisible());
+
+        // A click on another pane's name in the column's title brings it.
+        auto *ctfTab = item(root, "kevPane-tab-ctf");
+        QVERIFY(ctfTab);
+        QCOMPARE(ctfTab->property("text").toString(), QString("CTF"));
+        QTRY_VERIFY(ctfTab->x() > item(root, "kevPane-tab-intel")->x());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, ctfTab->mapToScene(QPointF(4, 4)).toPoint());
+        QTRY_COMPARE(window->property("pane").toString(), QString("ctf"));
+        QVERIFY(item(root, "ctfPane")->isVisible());
+        QVERIFY(!item(root, "kevPane")->isVisible());
+        QCOMPARE(item(root, "ctfPane-tab-kev")->property("text").toString(), QString("KEV"));
+        backend.toggleRead("kev", 0);
+        QCOMPARE(item(root, "ctfPane-tab-kev")->property("text").toString(), QString("KEV 1"));
+        backend.toggleRead("kev", 0);
 
         // A click selects a row and brings the keyboard to its pane without
         // opening anything, a double click opens it, and a right click
@@ -593,6 +637,8 @@ private slots:
         QTest::mouseDClick(window, Qt::LeftButton, Qt::NoModifier, firstCtf);
         QCOMPARE(opened.size(), before + 1);
         QCOMPARE(opened.last(), QUrl("https://ctftime.org/event/3523/"));
+        QTest::keyClick(window, Qt::Key_3);
+        QVERIFY(kevList->isVisible());
         const QPoint firstKev = kevList->mapToScene(QPointF(40, 5)).toPoint();
         QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, firstKev);
         QCOMPARE(window->property("pane").toString(), QString("kev"));

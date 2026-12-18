@@ -30,7 +30,9 @@ CVEs being exploited right now, the day's threat levels and the CTFs coming up.
 Everything is kept in a local database, so what you have read stays read, what
 you chose stays chosen, and a search reaches the whole of it, the full CISA
 catalog included. A wide window
-shows every pane at once; a narrow one shows one pane with tabs.
+stands three columns side by side: headlines, advisories, and a third that
+shows the exploited CVEs, the threat intel or the CTFs, whichever its title
+was last told. A narrow one shows one pane with tabs.
 
 ## Shortcuts
 

@@ -10,7 +10,8 @@
 class QQuickWindow;
 
 // Remembers how the window was left, so it comes back that way: its size,
-// whether it filled the screen, and the pane the keyboard was in. A tiling
+// whether it filled the screen, the pane the keyboard was in, and which pane
+// its third column showed. A tiling
 // compositor sizes the window itself and is not argued with.
 class WindowState : public QObject {
     Q_OBJECT

@@ -28,6 +28,21 @@ ApplicationWindow {
     readonly property bool wide: width >= 1100 * theme.textScale
     // The pane the keyboard is in.
     property string pane: "news"
+    // Wide, the third column is one of these at a time: the exploited CVEs
+    // unless another was picked, which it then stays.
+    property string side: "kev"
+    readonly property var sides: ["kev", "intel", "ctf"]
+    readonly property var sideTabs: [
+        { name: "kev", label: qsTr("KEV") },
+        { name: "intel", label: qsTr("INTEL") },
+        { name: "ctf", label: qsTr("CTF") }
+    ]
+    // What is unread in each, said beside its name while another shows.
+    readonly property var sideUnread: ({ kev: backend.unreadKev })
+    onPaneChanged: if (sides.indexOf(pane) >= 0) side = pane
+    // A click on a name in the third column's title. The click also reaches
+    // the pane under it, which takes the keyboard; this is said after.
+    function pick(name) { Qt.callLater(function() { win.pane = name }) }
     readonly property var panes: ["news", "vulns", "kev", "intel", "ctf"]
     readonly property var lists: ({ news: newsList, vulns: vulnList, kev: kevList, ctf: ctfList })
     // Single keys are off while a text field has the keyboard, or typing a Q
@@ -39,7 +54,9 @@ ApplicationWindow {
     readonly property bool searching: backend.search !== ""
 
     function step(by) {
-        pane = panes[(panes.indexOf(pane) + by + panes.length) % panes.length]
+        const next = panes[(panes.indexOf(pane) + by + panes.length) % panes.length]
+        // Wide, coming into the third column lands on the pane it shows.
+        pane = wide && sides.indexOf(pane) < 0 && sides.indexOf(next) >= 0 ? side : next
     }
     function act(how) {
         const list = lists[pane]
@@ -204,6 +221,16 @@ ApplicationWindow {
                     flag: false
                     onClicked: backend.markEverythingRead()
                 }
+                // What the threat intel comes to, when its pane is not the
+                // one showing: the botnet servers up, beside the level.
+                Label {
+                    objectName: "botnets"
+                    visible: win.wide && backend.botnets >= 0
+                    text: "C2 " + qsTr("%1 up").arg(backend.botnets)
+                    font.pixelSize: Math.round(11 * theme.textScale)
+                    font.bold: true
+                    color: backend.botnets > 0 ? theme.colors.orange : theme.colors.green
+                }
                 Label {
                     objectName: "level"
                     text: "● " + (backend.infocon === "" ? "…" : backend.infocon.toUpperCase())
@@ -276,9 +303,11 @@ ApplicationWindow {
                 }
             }
 
-            // The panes. Wide, they stand in three columns: headlines, then
-            // advisories over CTFs, then exploited CVEs over threat intel.
-            // Narrow, each fills the board and only the tab's shows. They are
+            // The panes. Wide, they stand in three columns, each the height
+            // of the window: headlines, advisories, and a third that is the
+            // exploited CVEs, the threat intel or the CTFs, whichever its
+            // title was last told. Narrow, each fills the board and only the
+            // tab's shows. They are
             // placed by hand because the same five serve both arrangements,
             // and a position set by x is not mirrored for right-to-left
             // languages by itself, hence place().
@@ -290,8 +319,6 @@ ApplicationWindow {
                 readonly property int gap: 16
                 readonly property real first: Math.floor((width - 2 * gap) * 0.38)
                 readonly property real other: Math.floor((width - 2 * gap - first) / 2)
-                readonly property real upper: Math.floor((height - gap) * 0.6)
-                readonly property real intelHeight: Math.min(intelColumn.implicitHeight + 56, height * 0.5)
                 function place(x, w) { return win.rightToLeft ? width - x - w : x }
 
                 BriefPane {
@@ -374,7 +401,7 @@ ApplicationWindow {
                     visible: win.wide || current
                     x: win.wide ? board.place(board.first + board.gap, width) : 0
                     width: win.wide ? board.other : board.width
-                    height: win.wide ? board.upper : board.height
+                    height: board.height
 
                     ColumnLayout {
                         anchors.fill: parent
@@ -437,11 +464,14 @@ ApplicationWindow {
                     note: "CTFtime"
                     current: win.pane === "ctf"
                     onPicked: win.pane = "ctf"
-                    visible: win.wide || current
-                    x: win.wide ? board.place(board.first + board.gap, width) : 0
-                    y: win.wide ? board.upper + board.gap : 0
-                    width: win.wide ? board.other : board.width
-                    height: win.wide ? board.height - board.upper - board.gap : board.height
+                    tabs: win.wide ? win.sideTabs : []
+                    unread: win.sideUnread
+                    tab: "ctf"
+                    onTabPicked: name => win.pick(name)
+                    visible: win.wide ? win.side === "ctf" : current
+                    x: kevPane.x
+                    width: kevPane.width
+                    height: board.height
 
                     RowList {
                         id: ctfList
@@ -464,10 +494,14 @@ ApplicationWindow {
                     note: "CISA KEV"
                     current: win.pane === "kev"
                     onPicked: win.pane = "kev"
-                    visible: win.wide || current
+                    tabs: win.wide ? win.sideTabs : []
+                    unread: win.sideUnread
+                    tab: "kev"
+                    onTabPicked: name => win.pick(name)
+                    visible: win.wide ? win.side === "kev" : current
                     x: win.wide ? board.place(board.first + board.other + 2 * board.gap, width) : 0
                     width: win.wide ? board.width - board.first - board.other - 2 * board.gap : board.width
-                    height: win.wide ? board.height - board.intelHeight - board.gap : board.height
+                    height: board.height
 
                     RowList {
                         id: kevList
@@ -490,11 +524,14 @@ ApplicationWindow {
                     note: "SANS ISC · abuse.ch"
                     current: win.pane === "intel"
                     onPicked: win.pane = "intel"
-                    visible: win.wide || current
+                    tabs: win.wide ? win.sideTabs : []
+                    unread: win.sideUnread
+                    tab: "intel"
+                    onTabPicked: name => win.pick(name)
+                    visible: win.wide ? win.side === "intel" : current
                     x: kevPane.x
-                    y: win.wide ? kevPane.height + board.gap : 0
                     width: kevPane.width
-                    height: win.wide ? board.intelHeight : board.height
+                    height: board.height
 
                     ColumnLayout {
                         id: intelColumn

@@ -5,6 +5,8 @@
 namespace {
 
 const QStringList panes{"news", "vulns", "kev", "intel", "ctf"};
+// The ones that share the third column of a wide window.
+const QStringList sides{"kev", "intel", "ctf"};
 
 // A size worth opening at: no smaller than the window allows, and not one a
 // damaged store made up.
@@ -23,6 +25,10 @@ QVariantMap WindowState::initial(const Store *store) {
     }
     if (store->value("window:maximized") == "1")
         properties.insert("visibility", QWindow::Maximized);
+    // The third column first: opening on one of its panes says so again.
+    const QString side = store->value("window:side");
+    if (sides.contains(side))
+        properties.insert("side", side);
     const QString pane = store->value("window:pane");
     if (panes.contains(pane))
         properties.insert("pane", pane);
@@ -53,4 +59,7 @@ void WindowState::save() {
     const QString pane = m_window->property("pane").toString();
     if (panes.contains(pane))
         m_store->setValue("window:pane", pane);
+    const QString side = m_window->property("side").toString();
+    if (sides.contains(side))
+        m_store->setValue("window:side", side);
 }
