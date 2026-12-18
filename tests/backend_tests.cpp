@@ -3,6 +3,7 @@
 #include <QtTest>
 
 #include "backend.h"
+#include "watch.h"
 #include "fakes.h"
 
 namespace {

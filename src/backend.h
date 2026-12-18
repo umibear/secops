@@ -1,7 +1,6 @@
 #pragma once
 
 #include <QObject>
-#include <QRegularExpression>
 #include <QSet>
 #include <QStringList>
 #include <QTimer>
@@ -11,10 +10,10 @@
 
 #include "announcer.h"
 #include "fetcher.h"
+#include "panes.h"
 #include "rowmodel.h"
 #include "store.h"
 #include "transport.h"
-#include "watch.h"
 
 // The briefing: what each list in the window shows, built from the store,
 // and everything the window can do to it.
@@ -210,8 +209,7 @@ private:
     void rebuildCtf();
     void rebuildIntel();
     void rebuildWatched();
-    QRegularExpression watchlist() const { return Watch::pattern(m_words); }
-    bool leftOut(const QVariantMap &row, const QList<QVariantMap> &children = {}) const;
+    Panes::View view() const;
     void linger(const QVariantMap &row);
     void scheduleNextFetch();
     void buildDetail(const QString &cve);
