@@ -170,6 +170,8 @@ Everything shown comes from the network, so all of it is handled as untrusted in
   AppImage with `bin/appimage` and publishes it. It refuses a tag that is not the
   version the app reports. The Qt it carries and the packaging tools are pinned
   there and in `bin/appimage`; moving one is its own commit.
+- A workflow names each action by the commit it was read at, with the version
+  in a comment beside it, never by a tag that can be moved.
 - The AppImage hands Qt and other libraries on, so it carries their licences:
   `packaging/THIRD-PARTY.md` and `packaging/licenses/`. A library added to the
   image is added there in the same commit.
