@@ -385,7 +385,8 @@ private slots:
         QCOMPARE(desk.network.asked("api.github.com/advisories?ecosystem=pip"), 1);
         backend.toggleEcosystem("cobol");
         QCOMPARE(backend.ecosystems(), (QStringList{"composer", "pip"}));
-        QCOMPARE(backend.ecosystemList().size(), 6);
+        // Six ecosystems, and three vendors after them.
+        QCOMPARE(backend.ecosystemList().size(), 9);
         QCOMPARE(backend.ecosystemList().first().toMap().value("label").toString(), QString("PHP"));
     }
 
@@ -793,6 +794,70 @@ private slots:
         QVERIFY(backend.showDetail("kev", barracuda));
         QCOMPARE(backend.copyDetailCve(), QString("CVE-2026-151754"));
         QCOMPARE(copied.size(), 4);
+    }
+
+    void showsAVendorsOwnAdvisories() {
+        Desk desk;
+        Backend &backend = *desk.backend;
+        const int before = backend.vulns()->count();
+        QCOMPARE(backend.ecosystemList().size(), 9);
+        // None is asked until it is turned on.
+        QCOMPARE(desk.network.asked("sec.cloudapps.cisco.com"), 0);
+        backend.toggleEcosystem("cisco");
+        backend.toggleEcosystem("paloalto");
+        QVERIFY(backend.ecosystems().contains("cisco"));
+        desk.now += 120;
+        backend.refresh();
+        QCOMPARE(desk.network.asked("sec.cloudapps.cisco.com"), 1);
+
+        // High and critical show, a row each, newest first among their own;
+        // the informational ones wait for "medium+low".
+        QCOMPARE(backend.vulns()->count(), before + 4);
+        const int row = rowOf(backend.vulns(), "adv:cisco:https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-madeup-dos-a1B2c3D4");
+        const QVariantMap cisco = backend.vulns()->get(row);
+        QCOMPARE(cisco.value("eco").toString(), QString("CISCO"));
+        QCOMPARE(cisco.value("pkg").toString(), QString("cisco-sa-madeup-dos-a1B2c3D4"));
+        QCOMPARE(cisco.value("sev").toString(), QString("high"));
+        QCOMPARE(cisco.value("group").toBool(), false);
+        // Its CVEs, and whose advisory it is, in words.
+        QCOMPARE(cisco.value("id").toString(), QString("CVE-2026-190001 +2"));
+        QCOMPARE(cisco.value("by").toString(), QString("Cisco Systems, Inc."));
+        const QVariantMap paloAlto = backend.vulns()->get(rowOf(backend.vulns(), "adv:paloalto:https://security.paloaltonetworks.com/CVE-2026-190030"));
+        QCOMPARE(paloAlto.value("eco").toString(), QString("PALO ALTO"));
+        QCOMPARE(paloAlto.value("pkg").toString(), QString("CVE-2026-190030"));
+        // Named once, not twice.
+        QCOMPARE(paloAlto.value("id").toString(), QString());
+        backend.toggleAllSeverities();
+        QVERIFY(backend.vulns()->indexOf("adv:cisco:https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-madeup-hardening-Qq1") >= 0);
+        QVERIFY(backend.vulns()->indexOf("adv:paloalto:https://security.paloaltonetworks.com/PAN-SA-2026-0901") >= 0);
+        backend.toggleAllSeverities();
+
+        // It opens on the vendor's own site, and its details are found by
+        // any of the CVEs it is about.
+        backend.activate("vulns", row);
+        QCOMPARE(desk.opened.last(), QUrl("https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-madeup-dos-a1B2c3D4"));
+        QCOMPARE(backend.cveAt("vulns", row), QString("CVE-2026-190001"));
+        desk.store.save({Item{"kev:CVE-2026-190002", "kev", "KEV", "Made-Up Appliance Flaw", "https://nvd.nist.gov/vuln/detail/CVE-2026-190002",
+                              desk.now, QJsonObject{{"cve", "CVE-2026-190002"}}, false}});
+        backend.reload();
+        QVERIFY(backend.showDetail("kev", rowOf(backend.kev(), "kev:CVE-2026-190002")));
+        QStringList linked;
+        for (const QVariant &link : backend.detail().value("links").toList())
+            linked << link.toMap().value("pkg").toString();
+        QVERIFY(linked.contains("cisco-sa-madeup-dos-a1B2c3D4"));
+        backend.closeDetail();
+
+        // A watchlist word for the vendor marks its advisories, whatever their titles.
+        QVERIFY(backend.addWord("cisco"));
+        QCOMPARE(backend.vulns()->get(rowOf(backend.vulns(), "adv:cisco:https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-madeup-bypass-Zz9Yy8")).value("watched").toBool(), true);
+        QCOMPARE(paloAlto.value("watched").toBool(), false);
+
+        // Turned off, its rows go, and the choice is kept.
+        backend.toggleEcosystem("cisco");
+        QCOMPARE(column(backend.vulns(), "eco").count("CISCO"), 0);
+        desk.reopen();
+        QCOMPARE(column(desk.backend->vulns(), "eco").count("CISCO"), 0);
+        QCOMPARE(column(desk.backend->vulns(), "eco").count("PALO ALTO"), 2);
     }
 
     void showsTheUsersOwnFeedsWhole() {

@@ -47,21 +47,24 @@
     "one": "%Ln without a fix",
     "other": "%Ln without a fix"
   },
+  "+ vendor": "+ vendor",
   "+ word": "+ word",
   "+%Ln replies": {
     "one": "+%Ln reply",
     "other": "+%Ln replies"
   },
   "A feed's address starts with https:// or http://": "A feed's address starts with https:// or http://",
+  "ADVISORIES": "ADVISORIES",
   "Add a vendor, product or word, such as fortinet": "Add a vendor, product or word, such as fortinet",
   "Add the address of an RSS or Atom feed": "Add the address of an RSS or Atom feed",
   "Advisories for these ecosystems": "Advisories for these ecosystems",
   "An address with a password in it is not kept": "An address with a password in it is not kept",
+  "And these vendors' own": "And these vendors' own",
   "BOTNET C2": "BOTNET C2",
   "CTF": "CTF",
   "Change pane": "Change pane",
   "Choose the sites, and add feeds of your own": "Choose the sites, and add feeds of your own",
-  "Choose topics, your watchlist and ecosystems": "Choose topics, your watchlist and ecosystems",
+  "Choose topics, your watchlist, ecosystems and vendors": "Choose topics, your watchlist, ecosystems and vendors",
   "Copied %1": "Copied %1",
   "Copy %1": "Copy %1",
   "Copy the link": "Copy the link",
@@ -92,7 +95,6 @@
   "Notify of new exploited CVEs and the watchlist": "Notify of new exploited CVEs and the watchlist",
   "Open in the browser": "Open in the browser",
   "Open, unfold a group, or show an exploited CVE": "Open, unfold a group, or show an exploited CVE",
-  "PACKAGE ADVISORIES": "PACKAGE ADVISORIES",
   "Quit": "Quit",
   "RANSOMWARE": "RANSOMWARE",
   "Return opens the link · C copies the CVE's id · Esc closes": "Return opens the link · C copies the CVE's id · Esc closes",
@@ -147,11 +149,12 @@
   "online": "online",
   "onsite": "onsite",
   "patch by %1": "patch by %1",
-  "pick an ecosystem above": "pick an ecosystem above",
+  "pick an ecosystem or a vendor above": "pick an ecosystem or a vendor above",
   "remove": "remove",
   "shortcuts": "shortcuts",
   "sources": "sources",
   "the answer was too large": "the answer was too large",
   "unread only": "unread only",
-  "updating…": "updating…"
+  "updating…": "updating…",
+  "vendors": "vendors"
 }

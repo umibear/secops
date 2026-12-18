@@ -695,6 +695,15 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!sourcesDialog->property("visible").toBool());
 
+        // A vendor's chip stands in the pane once the vendor is turned on.
+        auto *ciscoChip = item(root, "chip-cisco");
+        QVERIFY(ciscoChip && !ciscoChip->isVisible());
+        QVERIFY(item(root, "chip-vendors")->isVisible());
+        backend.toggleEcosystem("cisco");
+        QVERIFY(ciscoChip->isVisible());
+        backend.toggleEcosystem("cisco");
+        QVERIFY(!ciscoChip->isVisible());
+
         // A newer version is said beside the keys, and a click opens its page.
         auto *newer = item(root, "newer");
         QVERIFY(!newer->isVisible());

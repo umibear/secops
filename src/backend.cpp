@@ -61,6 +61,7 @@ QString tint(const QString &source) {
 QString ecosystemLabel(const QString &ecosystem) {
     static const QHash<QString, QString> labels{
         {"composer", "PHP"}, {"npm", "NODE"}, {"pip", "PYTHON"}, {"go", "GO"}, {"rust", "RUST"}, {"maven", "JAVA"},
+        {"paloalto", "PALO ALTO"},
     };
     return labels.value(ecosystem, ecosystem.toUpper());
 }
@@ -491,7 +492,9 @@ void Backend::rebuildVulns() {
             continue;
         if (!m_allSeverities && !searching && rank(severity) < 3)
             continue;
-        const QString key = "adv:" + item.source + ":" + item.extra.value("pkg").toString();
+        // A package's advisories are one row; a vendor's are a row each.
+        const QString package = item.extra.value("pkg").toString();
+        const QString key = "adv:" + item.source + ":" + (package.isEmpty() ? item.id : package);
         if (!packages.contains(key))
             order << key;
         packages[key] << item;
@@ -530,6 +533,30 @@ void Backend::rebuildVulns() {
         }
         const bool several = items.size() > 1;
         const QString cve = newest.extra.value("cve").toString();
+        if (Fetcher::vendors().contains(newest.source)) {
+            // A vendor's advisory goes by the vendor's own name for it, and
+            // says under its title which CVEs it is about and whose it is.
+            const QString name = newest.extra.value("name").toString();
+            const QStringList cves = newest.extra.value("cves").toString().split(' ', Qt::SkipEmptyParts);
+            QString about = cves.value(0);
+            if (cves.size() > 1)
+                about += " +" + QString::number(cves.size() - 1);
+            entry.row = {
+                {"key", key},        {"kind", "advisory"},   {"vendor", true},
+                {"eco", ecosystemLabel(newest.source)},      {"pkg", name},
+                {"by", Fetcher::vendorName(newest.source)},  {"title", newest.title},
+                {"url", newest.url}, {"t", newest.time},     {"sev", worstSeverity},
+                {"rank", worst},     {"cve", cve},           {"id", about == name ? QString() : about},
+                {"fixed", QString()}, {"count", 1},          {"unfixed", 0},
+                {"ids", ids},        {"unread", unreadItems}, {"read", unreadItems == 0},
+                {"group", false},    {"open", false},        {"child", false},
+                {"watched", watched || watching.match(Fetcher::vendorName(newest.source)).hasMatch()},
+            };
+            entry.children.clear();
+            if (!leftOut(entry.row))
+                entries << entry;
+            continue;
+        }
         entry.row = {
             {"key", key},
             {"kind", "advisory"},
@@ -750,7 +777,9 @@ QStringList Backend::topicNames() const {
 QVariantList Backend::ecosystemList() const {
     QVariantList list;
     for (const QString &ecosystem : Fetcher::allEcosystems())
-        list << QVariantMap{{"eco", ecosystem}, {"label", ecosystemLabel(ecosystem)}};
+        list << QVariantMap{{"eco", ecosystem}, {"label", ecosystemLabel(ecosystem)}, {"vendor", false}};
+    for (const QString &vendor : Fetcher::vendors())
+        list << QVariantMap{{"eco", vendor}, {"label", ecosystemLabel(vendor)}, {"vendor", true}};
     return list;
 }
 
@@ -851,7 +880,7 @@ void Backend::removeFeed(const QString &address) {
 }
 
 void Backend::toggleEcosystem(const QString &ecosystem) {
-    if (!Fetcher::allEcosystems().contains(ecosystem))
+    if (!Fetcher::allEcosystems().contains(ecosystem) && !Fetcher::vendors().contains(ecosystem))
         return;
     if (!m_ecosystems.removeOne(ecosystem))
         m_ecosystems << ecosystem;
@@ -926,13 +955,17 @@ void Backend::buildDetail(const QString &cve) {
         break;
     }
     for (const Item &item : m_store->items("advisory", 0, cve)) {
-        if (item.extra.value("cve").toString().compare(cve, Qt::CaseInsensitive) != 0)
+        // A vendor's advisory may be about several CVEs.
+        if (item.extra.value("cve").toString().compare(cve, Qt::CaseInsensitive) != 0
+            && !names(item.extra.value("cves").toString(), cve))
             continue;
         const QString severity = item.extra.value("sev").toString();
+        const bool vendor = Fetcher::vendors().contains(item.source);
         links << QVariantMap{
             {"kind", "advisory"},
+            {"vendor", vendor},
             {"source", ecosystemLabel(item.source)},
-            {"pkg", item.extra.value("pkg").toString()},
+            {"pkg", vendor ? item.extra.value("name").toString() : item.extra.value("pkg").toString()},
             {"title", item.title},
             {"sev", severity},
             {"rank", rank(severity)},

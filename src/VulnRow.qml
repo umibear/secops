@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import "format.js" as Format
 
 // A package and its advisories: one row when there is one, a row that unfolds
-// when there are several.
+// when there are several. A network vendor's own advisory is a row by itself.
 RowFrame {
     id: frame
     readonly property bool folded: frame.row.group && !frame.row.open
@@ -68,8 +68,11 @@ RowFrame {
     PlainLabel {
         Layout.fillWidth: true
         font.pixelSize: Math.round(11 * theme.textScale)
-        color: (frame.row.group ? frame.row.unfixed > 0 : frame.row.fixed === "") ? theme.colors.red : theme.colors.muted
-        text: frame.row.group
+        color: frame.row.vendor === true ? theme.colors.muted
+             : (frame.row.group ? frame.row.unfixed > 0 : frame.row.fixed === "") ? theme.colors.red : theme.colors.muted
+        // A vendor's advisory names its CVEs and whose it is.
+        text: frame.row.vendor === true ? (frame.row.id !== "" ? frame.row.id + " · " : "") + frame.row.by
+            : frame.row.group
             ? qsTr("%Ln advisories", "", frame.row.count) + " · "
               + (frame.row.unfixed > 0 ? qsTr("%Ln without a fix", "", frame.row.unfixed) : qsTr("all fixed"))
             : (frame.row.child ? "" : frame.row.id + " · ")

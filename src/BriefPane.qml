@@ -44,6 +44,8 @@ Item {
             }
             Label {
                 visible: text !== ""
+                Layout.maximumWidth: pane.width / 2
+                elide: Text.ElideRight
                 text: pane.note
                 font.pixelSize: Math.round(11 * theme.textScale)
                 color: theme.colors.muted

@@ -216,6 +216,40 @@ private slots:
         QCOMPARE(store.items("news").size(), 16);
     }
 
+    void asksAVendorOnlyWhenItIsTurnedOn() {
+        QTemporaryDir dir;
+        Store store(dir.filePath("secops.db"));
+        FakeTransport network;
+        network.serveFixtures();
+        qint64 now = fixtureMorning();
+        Fetcher fetcher(&store, &network, [&] { return now; });
+        fetcher.setEcosystems({"npm"});
+        fetcher.fetchDue();
+        QCOMPARE(network.asked("sec.cloudapps.cisco.com"), 0);
+        QCOMPARE(network.asked("filestore.fortinet.com"), 0);
+        QCOMPARE(network.asked("security.paloaltonetworks.com"), 0);
+
+        fetcher.setEcosystems({"npm", "cisco", "paloalto"});
+        fetcher.fetchDue();
+        QCOMPARE(network.asked("sec.cloudapps.cisco.com"), 1);
+        QCOMPARE(network.asked("filestore.fortinet.com"), 0);
+        QCOMPARE(network.asked("security.paloaltonetworks.com"), 1);
+        QCOMPARE(fetcher.problems(), QStringList());
+        int cisco = 0, paloAlto = 0;
+        for (const Item &item : store.items("advisory")) {
+            cisco += item.source == "cisco" ? 1 : 0;
+            paloAlto += item.source == "paloalto" ? 1 : 0;
+        }
+        QCOMPARE(cisco, 3);
+        QCOMPARE(paloAlto, 3);
+
+        // A vendor that turns the app away is left alone for the hour, and named.
+        network.answer("security.paloaltonetworks.com/rss.xml", "Access Denied", 403);
+        now += 3600;
+        fetcher.fetchDue();
+        QCOMPARE(fetcher.problems(), QStringList{"Palo Alto Networks: asked us to slow down"});
+    }
+
     void readsTheUsersOwnFeeds() {
         QTemporaryDir dir;
         Store store(dir.filePath("secops.db"));

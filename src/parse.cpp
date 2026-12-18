@@ -382,3 +382,80 @@ std::optional<QString> Parse::release(const QByteArray &json) {
         return std::nullopt;
     return tag.captured(1);
 }
+
+QString Parse::vendorName(const QString &vendor) {
+    return vendor == "cisco" ? "Cisco Systems, Inc." : vendor == "fortinet" ? "Fortinet"
+         : vendor == "paloalto" ? "Palo Alto Networks" : vendor;
+}
+
+std::optional<QList<Item>> Parse::vendorAdvisories(const QByteArray &xml, const QString &vendor) {
+    const auto entries = readRss(xml);
+    if (!entries)
+        return std::nullopt;
+    static const QRegularExpression anyCve("\\bCVE-[0-9]{4}-[0-9]{4,}\\b");
+    static const QRegularExpression ciscoRating("Security Impact Rating:\\s*([A-Za-z]+)");
+    static const QRegularExpression ciscoCves("CVE:\\s*(CVE-[0-9]{4}-[0-9]{4,}(?:\\s*,\\s*CVE-[0-9]{4}-[0-9]{4,})*)");
+    static const QRegularExpression fortinetScore("CVSSv3 Score:\\s*(?:<[^>]*>\\s*)*([0-9]{1,2}(?:\\.[0-9])?)");
+    static const QRegularExpression paloAltoTitle("^(\\S+)\\s+(.*?)\\s*\\(Severity:\\s*([A-Za-z]+)\\)$");
+    static const QStringList severities{"critical", "high", "medium", "low"};
+
+    QList<Item> items;
+    for (const Entry &entry : *entries) {
+        Item item;
+        item.kind = "advisory";
+        item.source = vendor;
+        item.title = clean(entry.title);
+        item.url = entry.link;
+        item.time = feedTime(entry.date);
+        QString severity;
+        QStringList cves;
+        if (vendor == "cisco") {
+            // The link carries tracking; the guid is the advisory's address.
+            if (isWebUrl(entry.guid))
+                item.url = entry.guid;
+            severity = ciscoRating.match(entry.description).captured(1).toLower();
+            cves = ciscoCves.match(entry.description).captured(1).remove(' ').split(',', Qt::SkipEmptyParts);
+            // "2026-12-17 19:43:20.0", in no zone it names: taken as UTC.
+            QDateTime updated = QDateTime::fromString(entry.date.trimmed().left(19), "yyyy-MM-dd HH:mm:ss");
+            updated.setTimeZone(QTimeZone::UTC);
+            item.time = updated.isValid() ? updated.toSecsSinceEpoch() : 0;
+        } else if (vendor == "fortinet") {
+            // It gives a score and no word for it; the bands are its own.
+            bool scored = false;
+            const double score = fortinetScore.match(entry.description).captured(1).toDouble(&scored);
+            if (scored && score <= 10)
+                severity = score >= 9 ? "critical" : score >= 7 ? "high" : score >= 4 ? "medium" : score > 0 ? "low" : "";
+            auto named = anyCve.globalMatch(item.title);
+            while (named.hasNext())
+                cves << named.next().captured(0);
+        } else if (vendor == "paloalto") {
+            // "CVE-2026-1 PAN-OS: What Is Wrong (Severity: HIGH)".
+            const QRegularExpressionMatch parts = paloAltoTitle.match(item.title);
+            if (parts.hasMatch()) {
+                item.title = parts.captured(2);
+                severity = parts.captured(3).toLower();
+                if (anyCve.match(parts.captured(1)).capturedLength() == parts.capturedLength(1))
+                    cves << parts.captured(1);
+            }
+        } else {
+            return std::nullopt;
+        }
+        if (!isWebUrl(item.url) || item.title.isEmpty() || item.time <= 0)
+            continue;
+        // What the vendor calls it: the last part of its address.
+        const QString name = QUrl(item.url).path().section('/', -1).left(60);
+        item.id = item.url;
+        item.extra = {
+            {"sev", severities.contains(severity) ? severity : severity.startsWith("info") ? "info" : ""},
+            {"cve", cves.value(0)},
+            {"cves", cves.join(' ')},
+            {"name", name},
+            // Whose it is, which is also what a watchlist word is matched against.
+            {"vendor", vendorName(vendor)},
+            {"pkg", QString()},
+            {"fixed", QString()},
+        };
+        items << item;
+    }
+    return items;
+}

@@ -101,6 +101,9 @@ Everything shown comes from the network, so all of it is handled as untrusted in
 - A source is added only after its terms have been read and allow an app like
   this one, and it goes into the README's table with its licence in the same
   commit. OpenPhish was taken out for this: its feed is for personal use only.
+- A feed the user adds is the user's choice of source. It is handled as any
+  other is: plain text, web links only, a polite client. An address with a
+  password in it is refused, since the store keeps no secrets.
 - Each copy of the app asks the sources itself. Nothing is fetched once and
   handed on, and no source's data is committed.
 - What a source's licence asks is done where the data is shown: GitHub advisories

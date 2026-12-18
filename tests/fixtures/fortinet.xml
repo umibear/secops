@@ -1,0 +1,31 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<rss xmlns:csaf="https://fortiguard.fortinet.com/rss/ns/csaf" xmlns:cvrf="https://fortiguard.fortinet.com/rss/ns/cvrf" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/" version="2.0"><channel><title>FortiGuard Labs | FortiGuard Center - IR Advisories</title><link>https://fortiguard.fortinet.com/rss/ir.xml</link><description>A made-up channel description.</description><item><title>Made-up path confusion in a management console</title><link>https://fortiguard.fortinet.com/psirt/FG-IR-26-901</link><description><![CDATA[<p>
+ <strong>
+  CVSSv3 Score:
+ </strong>
+ 9.8
+</p>
+<p>
+ A made-up description that stands where the advisory's own would be.
+</p>
+<p>
+ <em>
+  Revised on 2026-12-14 00:00:00
+ </em>
+</p>
+]]></description><guid isPermaLink="true">https://fortiguard.fortinet.com/psirt/FG-IR-26-901</guid><pubDate>Wed, 16 Dec 2026 00:00:00 -0700</pubDate><csaf:link>https://filestore.fortinet.com/fortiguard/psirt/csaf_made-up_fg-ir-26-901.json</csaf:link><cvrf:link>https://fortiguard.fortinet.com/psirt/cvrf/FG-IR-26-901</cvrf:link></item><item><title>Made-up race condition in a web server (CVE-2026-190020)</title><link>https://fortiguard.fortinet.com/psirt/FG-IR-26-902</link><description><![CDATA[<p>
+ <strong>
+  CVSSv3 Score:
+ </strong>
+ 7.5
+</p>
+<p>
+ Another made-up description.
+</p>
+]]></description><guid isPermaLink="true">https://fortiguard.fortinet.com/psirt/FG-IR-26-902</guid><pubDate>Wed, 09 Dec 2026 00:00:00 -0700</pubDate><csaf:link>https://filestore.fortinet.com/fortiguard/psirt/csaf_made-up_fg-ir-26-902.json</csaf:link><cvrf:link>https://fortiguard.fortinet.com/psirt/cvrf/FG-IR-26-902</cvrf:link></item><item><title>Made-up information disclosure in a log viewer</title><link>https://fortiguard.fortinet.com/psirt/FG-IR-26-903</link><description><![CDATA[<p>
+ <strong>
+  CVSSv3 Score:
+ </strong>
+ 4.1
+</p>
+]]></description><guid isPermaLink="true">https://fortiguard.fortinet.com/psirt/FG-IR-26-903</guid><pubDate>Tue, 11 Aug 2026 00:00:00 -0700</pubDate></item></channel></rss>

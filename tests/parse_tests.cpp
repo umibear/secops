@@ -272,6 +272,94 @@ private slots:
         QCOMPARE(plain->value("date").toString(), QString());
     }
 
+    void readsCiscosAdvisories() {
+        const auto items = Parse::vendorAdvisories(fixture("cisco.xml"), "cisco");
+        QVERIFY(items.has_value());
+        QCOMPARE(items->size(), 3);
+        const Item &first = items->first();
+        QCOMPARE(first.kind, QString("advisory"));
+        QCOMPARE(first.source, QString("cisco"));
+        QCOMPARE(first.title, QString("Made-Up Appliance Software Web Services Denial of Service Vulnerabilities"));
+        // The advisory's own address, without the feed's tracking.
+        QCOMPARE(first.url, QString("https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-madeup-dos-a1B2c3D4"));
+        QCOMPARE(first.id, first.url);
+        QCOMPARE(first.time, utc("2026-12-17T19:43:20Z"));
+        QCOMPARE(first.extra.value("sev").toString(), QString("high"));
+        QCOMPARE(first.extra.value("cve").toString(), QString("CVE-2026-190001"));
+        QCOMPARE(first.extra.value("cves").toString(), QString("CVE-2026-190001 CVE-2026-190002 CVE-2026-190003"));
+        QCOMPARE(first.extra.value("name").toString(), QString("cisco-sa-madeup-dos-a1B2c3D4"));
+        QCOMPARE(first.extra.value("vendor").toString(), QString("Cisco Systems, Inc."));
+        // None of the advisory's text is kept.
+        QVERIFY(!QJsonDocument(first.extra).toJson().contains("summary"));
+        QCOMPARE(items->at(1).extra.value("sev").toString(), QString("critical"));
+        QCOMPARE(items->at(2).extra.value("sev").toString(), QString("info"));
+        QCOMPARE(items->at(2).extra.value("cve").toString(), QString());
+    }
+
+    void readsFortinetsAdvisories() {
+        const auto items = Parse::vendorAdvisories(fixture("fortinet.xml"), "fortinet");
+        QVERIFY(items.has_value());
+        QCOMPARE(items->size(), 3);
+        QCOMPARE(items->at(0).title, QString("Made-up path confusion in a management console"));
+        QCOMPARE(items->at(0).url, QString("https://fortiguard.fortinet.com/psirt/FG-IR-26-901"));
+        QCOMPARE(items->at(0).extra.value("name").toString(), QString("FG-IR-26-901"));
+        // It states a score; the word is from its own bands.
+        QCOMPARE(items->at(0).extra.value("sev").toString(), QString("critical"));
+        QCOMPARE(items->at(1).extra.value("sev").toString(), QString("high"));
+        QCOMPARE(items->at(2).extra.value("sev").toString(), QString("medium"));
+        QCOMPARE(items->at(0).time, utc("2026-12-16T07:00:00Z"));
+        // A CVE is known only when the title names it.
+        QCOMPARE(items->at(0).extra.value("cve").toString(), QString());
+        QCOMPARE(items->at(1).extra.value("cve").toString(), QString("CVE-2026-190020"));
+    }
+
+    void readsPaloAltosAdvisories() {
+        const auto items = Parse::vendorAdvisories(fixture("paloalto.xml"), "paloalto");
+        QVERIFY(items.has_value());
+        QCOMPARE(items->size(), 3);
+        // Its title carries the id and the severity, which are taken out of it.
+        QCOMPARE(items->at(0).title, QString("Informational Bulletin: A Made-Up Assessment"));
+        QCOMPARE(items->at(0).extra.value("name").toString(), QString("PAN-SA-2026-0901"));
+        QCOMPARE(items->at(0).extra.value("sev").toString(), QString("info"));
+        QCOMPARE(items->at(0).extra.value("cve").toString(), QString());
+        QCOMPARE(items->at(0).time, utc("2026-12-18T02:00:00Z"));
+        QCOMPARE(items->at(1).title, QString("PAN-OS: A Made-Up Signature Validation Vulnerability"));
+        QCOMPARE(items->at(1).extra.value("sev").toString(), QString("high"));
+        QCOMPARE(items->at(1).extra.value("cve").toString(), QString("CVE-2026-190030"));
+        QCOMPARE(items->at(2).title, QString("A Made-Up Product: Remote Code Execution (RCE)"));
+        QCOMPARE(items->at(2).extra.value("sev").toString(), QString("critical"));
+    }
+
+    void vendorAdvisoriesOnABadDay() {
+        for (const char *vendor : {"cisco", "fortinet", "paloalto"}) {
+            QVERIFY(!Parse::vendorAdvisories("", vendor));
+            QVERIFY(!Parse::vendorAdvisories("<html><body>Access Denied</body></html>", vendor));
+            // A feed with nothing in it is still the feed.
+            const auto none = Parse::vendorAdvisories("<rss version=\"2.0\"><channel></channel></rss>", vendor);
+            QVERIFY(none.has_value());
+            QVERIFY(none->isEmpty());
+        }
+        QVERIFY(!Parse::vendorAdvisories(fixture("cisco.xml"), "somebody"));
+        // Cut short, what was whole is kept.
+        const QByteArray whole = fixture("cisco.xml");
+        const auto cut = Parse::vendorAdvisories(whole.left(whole.indexOf("Made-Up Controller")), "cisco");
+        QVERIFY(cut.has_value());
+        QCOMPARE(cut->size(), 1);
+        // A title, a severity and a link are somebody's text: an item with
+        // no web link or no date is left out, and an unknown severity is none.
+        const QByteArray odd = "<rss version=\"2.0\"><channel>"
+            "<item><title>CVE-2026-1 Thing (Severity: SPICY)</title><pubDate>2026-12-18T02:00:00.000Z</pubDate><link>https://security.paloaltonetworks.com/CVE-2026-1</link></item>"
+            "<item><title>No link (Severity: HIGH)</title><pubDate>2026-12-18T02:00:00.000Z</pubDate><link>javascript:alert(1)</link></item>"
+            "<item><title>No date (Severity: HIGH)</title><link>https://security.paloaltonetworks.com/x</link></item>"
+            "</channel></rss>";
+        const auto kept = Parse::vendorAdvisories(odd, "paloalto");
+        QVERIFY(kept.has_value());
+        QCOMPARE(kept->size(), 1);
+        QCOMPARE(kept->first().extra.value("sev").toString(), QString());
+        // "CVE-2026-1" is too short to be one.
+        QCOMPARE(kept->first().extra.value("cve").toString(), QString());
+    }
+
     void readsAnAtomFeed() {
         const auto items = Parse::feed(fixture("atom.xml"), "VENDOR");
         QVERIFY(items.has_value());

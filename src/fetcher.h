@@ -43,6 +43,12 @@ public:
 
     // The advisory ecosystems to ask GitHub for.
     static QStringList allEcosystems();
+    // The network vendors whose own advisories can be read as well. They
+    // are chosen with the ecosystems, and none is on until the user says.
+    static QStringList vendors() { return {"cisco", "fortinet", "paloalto"}; }
+    // What a vendor is called where its advisories are shown: its licence
+    // asks for the name in words.
+    static QString vendorName(const QString &vendor);
     // The ones turned on until the user chooses.
     static QStringList defaultEcosystems() { return {"composer", "npm"}; }
     void setEcosystems(const QStringList &ecosystems);

@@ -1,16 +1,20 @@
 # SecOps
 
-![SecOps showing headlines, package advisories, exploited CVEs, threat intel and CTFs](docs/screenshot.png)
+![SecOps showing headlines, advisories, exploited CVEs, threat intel and CTFs](docs/screenshot.png)
 
 A desktop security briefing in one keyboard-driven window: security news on the
-topics you pick, package advisories for your ecosystems, the CVEs being exploited
-right now, the day's threat levels and the CTFs coming up.
+topics you pick, advisories for your ecosystems and your network vendors, the
+CVEs being exploited right now, the day's threat levels and the CTFs coming up.
 
 - **Headlines** from six sources, filtered by topic and by your own words. The
   oss-security list always shows, with replies folded into their thread and a
-  project's CVEs into one row.
+  project's CVEs into one row. Any of the six can be turned off, and RSS or
+  Atom feeds of your own added: theirs show whole.
 - **Package advisories** from GitHub, one row per package with its worst
-  severity and whether a fix exists.
+  severity and whether a fix exists. PHP and Node are on to begin with;
+  Python, Go, Rust and Java are a click away.
+- **Network vendors' own advisories**, for those who run their gear: Cisco,
+  Fortinet and Palo Alto Networks, each off until turned on.
 - **Exploited in the wild**: CISA's catalog, newest first, with the date to
   patch by and a mark for ransomware use.
 - **A watchlist** of the vendors, products and words you care about. A row in
@@ -23,8 +27,9 @@ right now, the day's threat levels and the CTFs coming up.
   botnet servers online.
 - **CTFs** in the next two weeks, in your own time zone.
 
-Everything is kept in a local database, so what you have read stays read, and a
-search reaches the whole of it, the full CISA catalog included. A wide window
+Everything is kept in a local database, so what you have read stays read, what
+you chose stays chosen, and a search reaches the whole of it, the full CISA
+catalog included. A wide window
 shows every pane at once; a narrow one shows one pane with tabs.
 
 ## Shortcuts
@@ -43,7 +48,7 @@ shows every pane at once; a narrow one shows one pane with tabs.
 | `Shift+A` | Mark every pane read |
 | `U` | Show only what is unread, or everything |
 | `/` | Search everything |
-| `F` | Choose topics, your watchlist and ecosystems |
+| `F` | Choose topics, your watchlist, ecosystems and vendors |
 | `S` | Choose the sites, and add feeds of your own |
 | `R` | Fetch what is new |
 | `?` | Show or hide the shortcuts |
@@ -63,6 +68,9 @@ SecOps again brings the open window forward instead of opening a second.
 | Headlines | [oss-security](https://seclists.org/oss-sec/) | every 30 minutes | The list's RSS feed at seclists.org. |
 | Headlines | Feeds you add yourself | every 30 minutes | Yours to choose: any RSS or Atom feed. SecOps asks it from your machine, shows its headlines and opens the articles on their site. |
 | Advisories | [GitHub Advisory Database](https://github.com/advisories) | hourly, per ecosystem turned on | CC BY 4.0. Each row opens its record there. |
+| Advisories | [Cisco](https://sec.cloudapps.cisco.com/security/center/publicationListing.x) security advisories, when turned on | hourly | Cisco's RSS feed, free for non-commercial use with attribution and without the advisories' full text. Each row names Cisco Systems, Inc. and opens the advisory on cisco.com. |
+| Advisories | [Fortinet](https://www.fortiguard.com/psirt) PSIRT advisories, when turned on | hourly | The RSS feed Fortinet's PSIRT policy offers for following its advisories. Each row opens the advisory on fortiguard.fortinet.com. |
+| Advisories | [Palo Alto Networks](https://security.paloaltonetworks.com) security advisories, when turned on | hourly | The RSS feed its advisories site offers for subscribing. Each row opens the advisory there. |
 | Exploited | [CISA Known Exploited Vulnerabilities](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | hourly | CC0. SecOps is not endorsed by CISA. |
 | A CVE's details | [EPSS](https://www.first.org/epss) by FIRST | when a CVE's details are opened, once a day per CVE | Free to use, with attribution. See EPSS at https://www.first.org/epss. |
 | Intel | [SANS Internet Storm Center](https://isc.sans.edu) | every 30 to 60 minutes | CC BY-NC-SA 4.0. |

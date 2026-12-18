@@ -355,8 +355,11 @@ ApplicationWindow {
                 BriefPane {
                     id: vulnPane
                     objectName: "vulnPane"
-                    label: qsTr("PACKAGE ADVISORIES")
-                    note: "GitHub"
+                    label: qsTr("ADVISORIES")
+                    // Whose advisories these are: GitHub's, and those of the vendors turned on.
+                    readonly property bool vendors: backend.ecosystemList.some(
+                        entry => entry.vendor && backend.ecosystems.indexOf(entry.eco) >= 0)
+                    note: vendors ? "GitHub · " + qsTr("vendors") : "GitHub"
                     current: win.pane === "vulns"
                     onPicked: win.pane = "vulns"
                     visible: win.wide || current
@@ -372,14 +375,26 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             spacing: 6
 
+                            // Every ecosystem, and the vendors that are turned
+                            // on; the rest of those are in the filters.
                             Repeater {
                                 model: backend.ecosystemList
                                 delegate: Chip {
                                     required property var modelData
+                                    objectName: "chip-" + modelData.eco
+                                    visible: !modelData.vendor || on
                                     label: modelData.label.toLowerCase()
                                     on: backend.ecosystems.indexOf(modelData.eco) >= 0
+                                    tint: modelData.vendor ? theme.colors.magenta : theme.accent
                                     onClicked: backend.toggleEcosystem(modelData.eco)
                                 }
+                            }
+                            Chip {
+                                objectName: "chip-vendors"
+                                label: qsTr("+ vendor")
+                                flag: false
+                                tint: theme.colors.magenta
+                                onClicked: filters.open()
                             }
                             Chip {
                                 label: qsTr("medium+low")
@@ -399,7 +414,7 @@ ApplicationWindow {
                             delegate: VulnRow { }
                             onPicked: win.pane = "vulns"
                             onMenuAsked: (index, at) => win.menu("vulns", index, at)
-                            emptyText: win.emptyText(backend.ecosystems.length === 0 ? qsTr("pick an ecosystem above")
+                            emptyText: win.emptyText(backend.ecosystems.length === 0 ? qsTr("pick an ecosystem or a vendor above")
                                                                                      : qsTr("no advisories to show"),
                                                      backend.ecosystems.length)
                         }
@@ -685,7 +700,22 @@ ApplicationWindow {
                 spacing: 4
 
                 Repeater {
-                    model: backend.ecosystemList
+                    model: backend.ecosystemList.filter(entry => !entry.vendor)
+                    delegate: CheckBox {
+                        required property var modelData
+                        text: modelData.label
+                        checked: backend.ecosystems.indexOf(modelData.eco) >= 0
+                        onClicked: backend.toggleEcosystem(modelData.eco)
+                    }
+                }
+            }
+            Label { text: qsTr("And these vendors' own"); color: theme.colors.muted; font.pixelSize: Math.round(11 * theme.textScale) }
+            Flow {
+                Layout.fillWidth: true
+                spacing: 4
+
+                Repeater {
+                    model: backend.ecosystemList.filter(entry => entry.vendor)
                     delegate: CheckBox {
                         required property var modelData
                         text: modelData.label
@@ -824,7 +854,7 @@ ApplicationWindow {
                     { keys: "⇧A", action: qsTr("Mark every pane read") },
                     { keys: "U", action: qsTr("Show only what is unread, or everything") },
                     { keys: "/", action: qsTr("Search everything") },
-                    { keys: "F", action: qsTr("Choose topics, your watchlist and ecosystems") },
+                    { keys: "F", action: qsTr("Choose topics, your watchlist, ecosystems and vendors") },
                     { keys: "S", action: qsTr("Choose the sites, and add feeds of your own") },
                     { keys: "R", action: qsTr("Fetch what is new") },
                     { keys: "?", action: qsTr("Show or hide the shortcuts") },

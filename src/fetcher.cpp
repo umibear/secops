@@ -3,6 +3,7 @@
 #include <QDate>
 #include <QDateTime>
 #include <QCryptographicHash>
+#include <QHash>
 #include <QJsonDocument>
 #include <QTimeZone>
 #include <QUrlQuery>
@@ -89,6 +90,29 @@ Fetcher::Fetcher(Store *store, Transport *transport, Clock clock, QObject *paren
             if (!items)
                 return QString();
             keep("gh:" + ecosystem, *items, now);
+            m_store->removeOlder("advisory", now - 180 * day);
+            return QString("advisory");
+        };
+        add(advisories);
+    }
+
+    // Each vendor's own feed of its advisories, for those who run its gear.
+    static const QHash<QString, QString> vendorFeeds{
+        {"cisco", "https://sec.cloudapps.cisco.com/security/center/psirtrss20/CiscoSecurityAdvisory.xml"},
+        {"fortinet", "https://filestore.fortinet.com/fortiguard/rss/ir.xml"},
+        {"paloalto", "https://security.paloaltonetworks.com/rss.xml"},
+    };
+    for (const QString &vendor : vendors()) {
+        Source advisories;
+        advisories.id = "vendor:" + vendor;
+        advisories.name = vendorName(vendor);
+        advisories.interval = hour;
+        advisories.url = [vendor](qint64) { return QUrl(vendorFeeds.value(vendor)); };
+        advisories.take = [this, vendor](const QByteArray &body, qint64 now) {
+            const auto items = Parse::vendorAdvisories(body, vendor);
+            if (!items)
+                return QString();
+            keep("vendor:" + vendor, *items, now);
             m_store->removeOlder("advisory", now - 180 * day);
             return QString("advisory");
         };
@@ -309,7 +333,13 @@ void Fetcher::setEcosystems(const QStringList &ecosystems) {
 bool Fetcher::enabled(const Source &source) const {
     if (m_off.contains(source.id))
         return false;
+    if (source.id.startsWith("vendor:"))
+        return m_ecosystems.contains(source.id.mid(7));
     return !source.id.startsWith("gh:") || m_ecosystems.contains(source.id.mid(3));
+}
+
+QString Fetcher::vendorName(const QString &vendor) {
+    return Parse::vendorName(vendor);
 }
 
 // How long until this source may be asked again; none when it is due.

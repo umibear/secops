@@ -26,6 +26,12 @@ std::optional<QList<Item>> feed(const QByteArray &xml, const QString &source);
 std::optional<QList<Item>> ossSecurity(const QByteArray &xml);
 // GitHub's advisories for one ecosystem.
 std::optional<QList<Item>> advisories(const QByteArray &json, const QString &ecosystem);
+// A network vendor's own advisories, from its feed: "cisco", "fortinet" or
+// "paloalto". Each feed says an advisory's severity and CVEs its own way,
+// and none of an advisory's text is kept.
+std::optional<QList<Item>> vendorAdvisories(const QByteArray &xml, const QString &vendor);
+// The vendor's name in words, as Cisco's terms ask of what shows its feed.
+QString vendorName(const QString &vendor);
 // CISA's Known Exploited Vulnerabilities catalog.
 std::optional<QList<Item>> kev(const QByteArray &json);
 // CTFtime's events.

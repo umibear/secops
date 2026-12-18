@@ -207,6 +207,7 @@ Popup {
                     PlainLabel {
                         Layout.fillWidth: true
                         text: link.modelData.kind === "nvd" ? qsTr("The record in the National Vulnerability Database")
+                            : link.modelData.vendor === true ? link.modelData.pkg + " · " + link.modelData.title
                             : link.modelData.kind === "advisory"
                               ? link.modelData.pkg + " · " + (link.modelData.fixed !== "" ? qsTr("fixed in %1").arg(link.modelData.fixed) : qsTr("no fix yet"))
                                 + " · " + link.modelData.title

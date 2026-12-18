@@ -100,6 +100,9 @@ public:
         answer("api.github.com/advisories", "[]");
         answer("www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json", fixture("kev.json"),
                200, "\"kev-1\"");
+        answer("sec.cloudapps.cisco.com/security/center/psirtrss20/CiscoSecurityAdvisory.xml", fixture("cisco.xml"));
+        answer("filestore.fortinet.com/fortiguard/rss/ir.xml", fixture("fortinet.xml"));
+        answer("security.paloaltonetworks.com/rss.xml", fixture("paloalto.xml"));
         answer("ctftime.org/api/v1/events/", fixture("ctf.json"));
         answer("isc.sans.edu/api/infocon", fixture("infocon.json"));
         answer("isc.sans.edu/api/topports/records/6/", fixture("ports.json"));
