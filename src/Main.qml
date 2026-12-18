@@ -21,7 +21,7 @@ ApplicationWindow {
     Material.background: theme.background
     Material.foreground: theme.foreground
 
-    readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
+    readonly property bool rightToLeft: Application.layoutDirection === Qt.RightToLeft
     // Wide enough for every pane at once; narrower, one pane shows and the
     // tabs pick which.
     // Three columns need room for their text, and larger text needs more.
