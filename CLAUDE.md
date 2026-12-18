@@ -182,7 +182,10 @@ Everything shown comes from the network, so all of it is handled as untrusted in
   it carries and the packaging tools are pinned there and in `bin/appimage`;
   moving one is its own commit.
 - A workflow names each action by the commit it was read at, with the version
-  in a comment beside it, never by a tag that can be moved.
+  in a comment beside it, never by a tag that can be moved. Dependabot opens a
+  pull request when one has a newer release. That is a reminder: the action is
+  read at its new commit, the pin moved in a commit of its own, and the pull
+  request closed.
 - The AppImage hands Qt and other libraries on, so it carries their licences:
   `packaging/THIRD-PARTY.md` and `packaging/licenses/`. A library added to the
   image is added there in the same commit.

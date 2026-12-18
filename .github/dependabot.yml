@@ -1,0 +1,10 @@
+# Says when an action a workflow uses has a newer release, once a month. The
+# workflows name each action by a commit, which never moves on its own; the Qt
+# and the packaging tools pinned in release.yml and bin/appimage are not
+# something Dependabot can see, and are still looked at by hand.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
