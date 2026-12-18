@@ -1,0 +1,15 @@
+name: Idea
+description: Something SecOps could do
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes:
+      label: What you want to do
+      description: The task you are trying to get done, before the feature that would do it.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: How it could work
+    validations:
+      required: false

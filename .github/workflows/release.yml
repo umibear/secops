@@ -1,0 +1,71 @@
+name: Release
+
+# A tag vX.Y.Z builds the AppImage and publishes it as that version's release.
+# Run by hand, it builds and checks the AppImage and keeps it as an artifact of
+# the run, publishing nothing.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  appimage:
+    name: Build the AppImage
+    # An AppImage runs wherever glibc is at least as new as where it was
+    # built, so this stays on the oldest Ubuntu GitHub runs.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install the build tools and what Qt links to
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake curl dbus file patchelf python3-pip fonts-dejavu-core \
+            libgl1-mesa-dev libvulkan-dev libxkbcommon-dev libxkbcommon-x11-0 libfontconfig1 libfreetype6 \
+            libdbus-1-3 libegl1 libglib2.0-0 libwayland-client0 libwayland-cursor0 libwayland-egl1 \
+            libx11-xcb1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
+            libxcb-render-util0 libxcb-shape0 libxcb-xfixes0 libxcb-xinerama0 libxcb-xkb1
+
+      - name: Install the Qt the AppImage carries
+        # The Qt Company's own build, the version SecOps is developed on.
+        run: |
+          pip install aqtinstall==3.3.0
+          aqt install-qt linux desktop 6.12.1 linux_gcc_64 -O "$HOME/qt" --archives icu qtbase qtdeclarative qtsvg qtwayland
+
+      - name: Build, test and package
+        run: QMAKE="$HOME/qt/6.12.1/gcc_64/bin/qmake" dbus-run-session -- bin/appimage
+
+      - name: Check the tag is the version the app reports
+        if: github.ref_type == 'tag'
+        run: test -f "dist/SecOps-${GITHUB_REF_NAME#v}-x86_64.AppImage"
+
+      - name: Start it on Debian
+        # A stock desktop's libraries and nothing more: what the AppImage does
+        # not carry has to be there already.
+        run: |
+          docker run --rm -v "$PWD/dist:/app:ro" -e APPIMAGE_EXTRACT_AND_RUN=1 debian:12 bash -ec '
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends libgl1 libegl1 libfontconfig1 libxkbcommon0 libdbus-1-3 libglib2.0-0 >/dev/null
+            /app/SecOps-*.AppImage --version'
+
+      - name: Start it on Fedora
+        run: |
+          docker run --rm -v "$PWD/dist:/app:ro" -e APPIMAGE_EXTRACT_AND_RUN=1 fedora:latest bash -ec '
+            dnf -y -q install mesa-libGL mesa-libEGL fontconfig libxkbcommon dbus-libs glib2 >/dev/null
+            /app/SecOps-*.AppImage --version'
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: appimage
+          path: dist/*.AppImage
+          if-no-files-found: error
+
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.AppImage --title "SecOps ${GITHUB_REF_NAME#v}" --generate-notes

@@ -1,0 +1,155 @@
+#pragma once
+
+#include <QObject>
+#include <QSet>
+#include <QStringList>
+#include <QTimer>
+#include <QUrl>
+#include <QVariantList>
+#include <functional>
+
+#include "fetcher.h"
+#include "rowmodel.h"
+#include "store.h"
+#include "transport.h"
+
+// The briefing: what each list in the window shows, built from the store,
+// and everything the window can do to it.
+class Backend : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(RowModel *news READ news CONSTANT)
+    Q_PROPERTY(RowModel *vulns READ vulns CONSTANT)
+    Q_PROPERTY(RowModel *kev READ kev CONSTANT)
+    Q_PROPERTY(RowModel *ctf READ ctf CONSTANT)
+
+    Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged)
+    Q_PROPERTY(qint64 now READ now NOTIFY nowChanged)
+    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    Q_PROPERTY(QStringList problems READ problems NOTIFY problemsChanged)
+    Q_PROPERTY(QString storeError READ storeError CONSTANT)
+
+    Q_PROPERTY(QString search READ search WRITE setSearch NOTIFY searchChanged)
+    Q_PROPERTY(QStringList topicNames READ topicNames CONSTANT)
+    Q_PROPERTY(QStringList topics READ topics NOTIFY filtersChanged)
+    Q_PROPERTY(QStringList words READ words NOTIFY filtersChanged)
+    Q_PROPERTY(QVariantList ecosystemList READ ecosystemList CONSTANT)
+    Q_PROPERTY(QStringList ecosystems READ ecosystems NOTIFY filtersChanged)
+    Q_PROPERTY(bool allSeverities READ allSeverities NOTIFY filtersChanged)
+
+    Q_PROPERTY(int headlines READ headlines NOTIFY statusChanged)
+    Q_PROPERTY(int headlinesShown READ headlinesShown NOTIFY statusChanged)
+    Q_PROPERTY(int fresh READ fresh NOTIFY statusChanged)
+    Q_PROPERTY(int unreadNews READ unreadNews NOTIFY statusChanged)
+    Q_PROPERTY(int unreadVulns READ unreadVulns NOTIFY statusChanged)
+    Q_PROPERTY(int unreadKev READ unreadKev NOTIFY statusChanged)
+    Q_PROPERTY(int kevWeek READ kevWeek NOTIFY statusChanged)
+    Q_PROPERTY(int kevTotal READ kevTotal NOTIFY statusChanged)
+
+    Q_PROPERTY(QString infocon READ infocon NOTIFY intelChanged)
+    Q_PROPERTY(QVariantList ports READ ports NOTIFY intelChanged)
+    Q_PROPERTY(QString portsDate READ portsDate NOTIFY intelChanged)
+    Q_PROPERTY(int botnets READ botnets NOTIFY intelChanged)
+
+public:
+    // Tests hand in a store in a temp directory, a network that plays back
+    // recorded answers, and a clock they move.
+    Backend(Store *store, Transport *transport, Clock clock = {}, QObject *parent = nullptr);
+
+    // Fetches what is due and keeps doing so. The app calls it once.
+    void start();
+    // What opens a link: the desktop's browser, unless a test says otherwise.
+    void setOpener(std::function<void(const QUrl &)> opener) { m_open = std::move(opener); }
+
+    RowModel *news() { return &m_news; }
+    RowModel *vulns() { return &m_vulns; }
+    RowModel *kev() { return &m_kev; }
+    RowModel *ctf() { return &m_ctf; }
+
+    bool active() const { return m_active; }
+    void setActive(bool active);
+    qint64 now() const { return m_now; }
+    bool busy() const { return m_fetcher.busy(); }
+    QStringList problems() const { return m_fetcher.problems(); }
+    QString storeError() const { return m_store->error(); }
+
+    QString search() const { return m_search; }
+    void setSearch(const QString &search);
+    QStringList topicNames() const;
+    QStringList topics() const { return m_topics; }
+    QStringList words() const { return m_words; }
+    QVariantList ecosystemList() const;
+    QStringList ecosystems() const { return m_ecosystems; }
+    bool allSeverities() const { return m_allSeverities; }
+
+    int headlines() const { return m_headlines; }
+    int headlinesShown() const { return m_headlinesShown; }
+    int fresh() const { return m_fresh; }
+    int unreadNews() const { return m_unreadNews; }
+    int unreadVulns() const { return m_unreadVulns; }
+    int unreadKev() const { return m_unreadKev; }
+    int kevWeek() const { return m_kevWeek; }
+    int kevTotal() const { return m_kevTotal; }
+
+    QString infocon() const { return m_infocon; }
+    QVariantList ports() const { return m_ports; }
+    QString portsDate() const { return m_portsDate; }
+    int botnets() const { return m_botnets; }
+
+    // A pane is "news", "vulns", "kev" or "ctf"; an index is a row of its list.
+    // Opens the row's link and marks it read, or unfolds a row that holds several.
+    Q_INVOKABLE void activate(const QString &pane, int index);
+    Q_INVOKABLE void toggleRead(const QString &pane, int index);
+    Q_INVOKABLE void markAllRead(const QString &pane);
+    // The source's own page for a pane, "intel" included.
+    Q_INVOKABLE void openSite(const QString &pane);
+    Q_INVOKABLE void refresh();
+
+    Q_INVOKABLE void toggleTopic(const QString &topic);
+    // False when the word is not one a headline could be matched by.
+    Q_INVOKABLE bool addWord(const QString &word);
+    Q_INVOKABLE void removeWord(const QString &word);
+    Q_INVOKABLE void toggleEcosystem(const QString &ecosystem);
+    Q_INVOKABLE void toggleAllSeverities();
+
+signals:
+    void activeChanged();
+    void nowChanged();
+    void busyChanged();
+    void problemsChanged();
+    void searchChanged();
+    void filtersChanged();
+    void statusChanged();
+    void intelChanged();
+
+private:
+    RowModel *model(const QString &pane);
+    void rebuild(const QString &pane);
+    void rebuildNews();
+    void rebuildVulns();
+    void rebuildKev();
+    void rebuildCtf();
+    void rebuildIntel();
+    void scheduleNextFetch();
+
+    Store *m_store;
+    Clock m_clock;
+    Fetcher m_fetcher;
+    std::function<void(const QUrl &)> m_open;
+    RowModel m_news, m_vulns, m_kev, m_ctf;
+    QTimer m_minute, m_due;
+    bool m_active = false;
+    bool m_started = false;
+    qint64 m_now = 0;
+
+    QString m_search;
+    QStringList m_topics, m_words, m_ecosystems;
+    bool m_allSeverities = false;
+    QSet<QString> m_unfolded;
+
+    int m_headlines = 0, m_headlinesShown = 0, m_fresh = 0;
+    int m_unreadNews = 0, m_unreadVulns = 0, m_unreadKev = 0;
+    int m_kevWeek = 0, m_kevTotal = 0;
+    QString m_infocon, m_portsDate;
+    QVariantList m_ports;
+    int m_botnets = -1;
+};

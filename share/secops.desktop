@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=SecOps
+Comment=Security briefing: news, advisories, exploited CVEs, threat intel and CTFs
+Exec=secops %f
+Icon=secops
+Terminal=false
+Categories=Utility;
+StartupWMClass=secops

@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:atom="http://www.w3.org/2005/Atom"
+	xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"
+	xmlns:slash="http://purl.org/rss/1.0/modules/slash/"
+	>
+
+<channel>
+	<title>Security Affairs</title>
+	<atom:link href="https://sa.example/feed/" rel="self" type="application/rss+xml" />
+	<link>https://sa.example</link>
+	<description>Made-up items for the test fixture</description>
+	<lastBuildDate>Thu, 17 Dec 2026 23:41:55 +0000</lastBuildDate>
+	<language>en-US</language>
+	<sy:updatePeriod>
+	hourly	</sy:updatePeriod>
+	<sy:updateFrequency>
+	1	</sy:updateFrequency>
+	
+<site xmlns="com-wordpress:feed-additions:1">1</site>
+	<item>
+		<title>Flaws in a mail gateway, a CMS plugin and an identity server added to the exploited catalog</title>
+		<link>https://sa.example/2026/12/fixture-1/</link>
+					<comments>https://sa.example/2026/12/fixture-1/#comments</comments>
+		
+		<dc:creator><![CDATA[Fixture Desk]]></dc:creator>
+		<pubDate>Thu, 17 Dec 2026 23:40:52 +0000</pubDate>
+		<guid isPermaLink="false">https://sa.example/?p=7001</guid>
+
+					<description><![CDATA[A made-up summary for the test fixture.]]></description>
+										<content:encoded><![CDATA[<p>A made-up summary for the test fixture.</p>]]></content:encoded>
+					
+					<wfw:commentRss>https://sa.example/2026/12/fixture-1/feed/</wfw:commentRss>
+			<slash:comments>1</slash:comments>
+		
+		
+			</item>
+	<item>
+		<title>Regulator Fines a Video App a Record €1.91 Billion Over Its Design</title>
+		<link>https://sa.example/2026/12/fixture-2/</link>
+					<comments>https://sa.example/2026/12/fixture-2/#comments</comments>
+		
+		<dc:creator><![CDATA[Fixture Desk]]></dc:creator>
+		<pubDate>Thu, 17 Dec 2026 20:49:23 +0000</pubDate>
+		<guid isPermaLink="false">https://sa.example/?p=7002</guid>
+
+					<description><![CDATA[A made-up summary for the test fixture.]]></description>
+										<content:encoded><![CDATA[<p>A made-up summary for the test fixture.</p>]]></content:encoded>
+					
+					<wfw:commentRss>https://sa.example/2026/12/fixture-2/feed/</wfw:commentRss>
+			<slash:comments>2</slash:comments>
+		
+		
+			</item>
+	<item>
+		<title>A Region&#8217;s Energy Sector Faces Another Cyberattack, One Year On</title>
+		<link>https://sa.example/2026/12/fixture-3/</link>
+					<comments>https://sa.example/2026/12/fixture-3/#comments</comments>
+		
+		<dc:creator><![CDATA[Fixture Desk]]></dc:creator>
+		<pubDate>Thu, 17 Dec 2026 15:01:28 +0000</pubDate>
+		<guid isPermaLink="false">https://sa.example/?p=7003</guid>
+
+					<description><![CDATA[A made-up summary for the test fixture.]]></description>
+										<content:encoded><![CDATA[<p>A made-up summary for the test fixture.</p>]]></content:encoded>
+					
+					<wfw:commentRss>https://sa.example/2026/12/fixture-3/feed/</wfw:commentRss>
+			<slash:comments>3</slash:comments>
+		
+		
+			</item>
+	<item>
+		<title>Exploited catalog grows by a record 22 entries in one day</title>
+		<link>https://sa.example/2026/12/fixture-4/</link>
+					<comments>https://sa.example/2026/12/fixture-4/#comments</comments>
+		
+		<dc:creator><![CDATA[Fixture Desk]]></dc:creator>
+		<pubDate>Thu, 17 Dec 2026 07:06:58 +0000</pubDate>
+		<guid isPermaLink="false">https://sa.example/?p=7004</guid>
+
+					<description><![CDATA[A made-up summary for the test fixture.]]></description>
+										<content:encoded><![CDATA[<p>A made-up summary for the test fixture.</p>]]></content:encoded>
+					
+					<wfw:commentRss>https://sa.example/2026/12/fixture-4/feed/</wfw:commentRss>
+			<slash:comments>4</slash:comments>
+		
+		
+			</item>
+	</channel>
+</rss>
+
+<!--
+Served from a cache, as the real feed is: a comment after the document.
+-->

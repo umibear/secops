@@ -1,0 +1,200 @@
+[
+ {
+  "ghsa_id": "GHSA-p4f5-76q4-ffq7",
+  "cve_id": "CVE-2026-140097",
+  "url": "https://api.github.com/advisories/GHSA-p4f5-76q4-ffq7",
+  "html_url": "https://github.com/advisories/GHSA-p4f5-76q4-ffq7",
+  "summary": "Vite: Network-exposed development server permits remote code execution",
+  "type": "reviewed",
+  "severity": "critical",
+  "published_at": "2026-12-16T17:26:37Z",
+  "updated_at": "2026-12-16T17:26:42Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "npm",
+     "name": "vite"
+    },
+    "vulnerable_version_range": ">= 8.3.0, < 8.3.7",
+    "first_patched_version": "8.3.7",
+    "vulnerable_functions": []
+   },
+   {
+    "package": {
+     "ecosystem": "npm",
+     "name": "vite"
+    },
+    "vulnerable_version_range": ">= 8.2.0, < 8.2.5",
+    "first_patched_version": "8.2.5",
+    "vulnerable_functions": []
+   },
+   {
+    "package": {
+     "ecosystem": "npm",
+     "name": "vite"
+    },
+    "vulnerable_version_range": ">= 8.0.0, < 8.1.7",
+    "first_patched_version": "8.1.7",
+    "vulnerable_functions": []
+   },
+   {
+    "package": {
+     "ecosystem": "npm",
+     "name": "vite"
+    },
+    "vulnerable_version_range": ">= 7.0.0, < 7.3.8",
+    "first_patched_version": "7.3.8",
+    "vulnerable_functions": []
+   },
+   {
+    "package": {
+     "ecosystem": "npm",
+     "name": "vite"
+    },
+    "vulnerable_version_range": ">= 4.0.0, < 6.4.6",
+    "first_patched_version": "6.4.6",
+    "vulnerable_functions": []
+   },
+   {
+    "package": {
+     "ecosystem": "npm",
+     "name": "vite-plus"
+    },
+    "vulnerable_version_range": "< 1.5.1",
+    "first_patched_version": "1.5.1",
+    "vulnerable_functions": []
+   }
+  ],
+  "cvss": {
+   "vector_string": null,
+   "score": null
+  }
+ },
+ {
+  "ghsa_id": "GHSA-rfgr-cjwv-66j6",
+  "cve_id": "CVE-2026-137201",
+  "url": "https://api.github.com/advisories/GHSA-rfgr-cjwv-66j6",
+  "html_url": "https://github.com/advisories/GHSA-rfgr-cjwv-66j6",
+  "summary": "node-semver has Regular Expression Denial of Service (ReDoS) in range parsing",
+  "type": "reviewed",
+  "severity": "medium",
+  "published_at": "2026-12-15T21:16:58Z",
+  "updated_at": "2026-12-15T21:17:04Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "npm",
+     "name": "semver"
+    },
+    "vulnerable_version_range": "< 5.7.3",
+    "first_patched_version": "5.7.3",
+    "vulnerable_functions": []
+   },
+   {
+    "package": {
+     "ecosystem": "npm",
+     "name": "semver"
+    },
+    "vulnerable_version_range": ">= 6.0.0, < 6.3.2",
+    "first_patched_version": "6.3.2",
+    "vulnerable_functions": []
+   },
+   {
+    "package": {
+     "ecosystem": "npm",
+     "name": "semver"
+    },
+    "vulnerable_version_range": ">= 7.0.0, < 7.8.6",
+    "first_patched_version": "7.8.6",
+    "vulnerable_functions": []
+   }
+  ],
+  "cvss": {
+   "vector_string": "CVSS:3.1/AV:L/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+   "score": 6.2
+  }
+ },
+ {
+  "ghsa_id": "GHSA-9q2g-22gh-hmgg",
+  "cve_id": "CVE-2026-69154",
+  "url": "https://api.github.com/advisories/GHSA-9q2g-22gh-hmgg",
+  "html_url": "https://github.com/advisories/GHSA-9q2g-22gh-hmgg",
+  "summary": "Coder VS Code extension allowed workspace settings to trigger command execution",
+  "type": "reviewed",
+  "severity": "high",
+  "published_at": "2026-12-15T21:12:36Z",
+  "updated_at": "2026-12-15T21:12:39Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "npm",
+     "name": "coder.coder-remote"
+    },
+    "vulnerable_version_range": ">= 0.1.20, < 1.14.6",
+    "first_patched_version": "1.14.6",
+    "vulnerable_functions": []
+   }
+  ],
+  "cvss": {
+   "vector_string": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+   "score": 7.8
+  }
+ },
+ {
+  "ghsa_id": "GHSA-3jf7-33vc-hgf4",
+  "cve_id": null,
+  "url": "https://api.github.com/advisories/GHSA-3jf7-33vc-hgf4",
+  "html_url": "https://github.com/advisories/GHSA-3jf7-33vc-hgf4",
+  "summary": "network-ai: APSAdapter fail-open signature verification enables privilege escalation",
+  "type": "reviewed",
+  "severity": "high",
+  "published_at": "2026-12-15T16:30:33Z",
+  "updated_at": "2026-12-15T16:30:37Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "npm",
+     "name": "network-ai"
+    },
+    "vulnerable_version_range": "<= 5.13.3",
+    "first_patched_version": "5.13.4",
+    "vulnerable_functions": []
+   }
+  ],
+  "cvss": {
+   "vector_string": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:H/A:L",
+   "score": 8.6
+  }
+ },
+ {
+  "ghsa_id": "GHSA-m4jg-6w3q-gm86",
+  "cve_id": null,
+  "url": "https://api.github.com/advisories/GHSA-m4jg-6w3q-gm86",
+  "html_url": "https://github.com/advisories/GHSA-m4jg-6w3q-gm86",
+  "summary": "Network AI: ApprovalInbox read endpoints expose queued action details despite configured authentication",
+  "type": "reviewed",
+  "severity": "medium",
+  "published_at": "2026-12-15T16:28:57Z",
+  "updated_at": "2026-12-15T16:31:41Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "npm",
+     "name": "network-ai"
+    },
+    "vulnerable_version_range": ">= 5.12.2, < 5.13.4",
+    "first_patched_version": "5.13.4",
+    "vulnerable_functions": []
+   }
+  ],
+  "cvss": {
+   "vector_string": null,
+   "score": null
+  }
+ }
+]

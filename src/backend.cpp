@@ -1,0 +1,618 @@
+#include "backend.h"
+
+#include <QDateTime>
+#include <QDesktopServices>
+#include <QHash>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QRegularExpression>
+#include <algorithm>
+
+#include "parse.h"
+
+namespace {
+
+const qint64 day = 86400;
+// The most rows a list is given; past this nobody is reading any more.
+const int mostRows = 300;
+
+const QStringList &topicOrder() {
+    static const QStringList order{"linux", "network", "web", "cloud"};
+    return order;
+}
+
+// A headline is on a topic when it has one of the topic's words.
+const QHash<QString, QStringList> &topicWords() {
+    static const QHash<QString, QStringList> words{
+        {"linux",
+         {"linux", "kernel", "ubuntu", "debian", "arch linux", "fedora", "red hat", "rhel", "glibc", "systemd",
+          "sudo", "openssh", "ssh", "polkit", "xz", "gnu", "open source"}},
+        {"network",
+         {"router", "routers", "firewall", "vpn", "cisco", "fortinet", "fortigate", "fortios", "palo alto",
+          "pan-os", "juniper", "ivanti", "sonicwall", "citrix", "netscaler", "f5", "big-ip", "mikrotik", "dns",
+          "bgp", "network", "zyxel", "tp-link", "d-link", "netgear", "ubiquiti", "openvpn", "wireguard", "ddos",
+          "botnet"}},
+        {"web",
+         {"php", "node", "node.js", "nodejs", "npm", "pypi", "python", "nginx", "apache", "tomcat", "wordpress",
+          "plugin", "drupal", "laravel", "javascript", "typescript", "react", "next.js", "django", "rails", "ruby",
+          "go module", "rust", "java", "spring", "log4j", "xss", "sql injection", "sqli", "rce", "deserialization",
+          "supply chain", "solr", "struts", "jenkins", "gitlab", "github"}},
+        {"cloud",
+         {"aws", "azure", "gcp", "google cloud", "kubernetes", "k8s", "docker", "container", "cloud", "s3",
+          "terraform", "vmware", "esxi", "vcenter"}},
+    };
+    return words;
+}
+
+// Which of the theme's colors a source's name is written in.
+QString tint(const QString &source) {
+    static const QHash<QString, QString> tints{
+        {"THN", "red"}, {"KREBS", "yellow"}, {"DARKREAD", "magenta"}, {"RECORD", "cyan"}, {"SECAFF", "green"},
+    };
+    return tints.value(source, "foreground");
+}
+
+QString ecosystemLabel(const QString &ecosystem) {
+    static const QHash<QString, QString> labels{
+        {"composer", "PHP"}, {"npm", "NODE"}, {"pip", "PYTHON"}, {"go", "GO"}, {"rust", "RUST"}, {"maven", "JAVA"},
+    };
+    return labels.value(ecosystem, ecosystem.toUpper());
+}
+
+// Severity as a number to sort and color by: critical 4 down to low 1, and
+// 0 for none stated. Mailing lists say "important" and "moderate".
+int rank(const QString &severity) {
+    if (severity == "critical")
+        return 4;
+    if (severity == "high" || severity == "important")
+        return 3;
+    if (severity == "medium" || severity == "moderate")
+        return 2;
+    return severity == "low" ? 1 : 0;
+}
+
+// One row and, when it holds several things and is unfolded, theirs.
+struct Entry {
+    QVariantMap row;
+    QList<QVariantMap> children;
+    QString text; // what a topic's words are looked for in
+};
+
+QList<QVariantMap> flatten(const QList<Entry> &entries) {
+    QList<QVariantMap> rows;
+    for (const Entry &entry : entries) {
+        rows << entry.row;
+        if (entry.row.value("open").toBool())
+            rows << entry.children;
+    }
+    return rows;
+}
+
+int unread(const QList<Entry> &entries) {
+    return std::count_if(entries.begin(), entries.end(), [](const Entry &e) { return !e.row.value("read").toBool(); });
+}
+
+} // namespace
+
+Backend::Backend(Store *store, Transport *transport, Clock clock, QObject *parent)
+    : QObject(parent), m_store(store),
+      m_clock(clock ? std::move(clock) : Clock([] { return QDateTime::currentSecsSinceEpoch(); })),
+      m_fetcher(store, transport, m_clock), m_open([](const QUrl &url) { QDesktopServices::openUrl(url); }) {
+    m_now = m_clock();
+    m_topics = m_store->list("topics", {"linux", "network", "web"});
+    m_words = m_store->list("words");
+    m_ecosystems = m_store->list("ecosystems", {"composer", "npm"});
+    m_allSeverities = m_store->value("allSeverities") == "1";
+    m_fetcher.setEcosystems(m_ecosystems);
+
+    connect(&m_fetcher, &Fetcher::saved, this, [this](const QString &kind) {
+        rebuild(kind == "oss" ? "news" : kind == "advisory" ? "vulns" : kind);
+    });
+    connect(&m_fetcher, &Fetcher::busyChanged, this, [this] {
+        emit busyChanged();
+        if (m_started && !busy())
+            scheduleNextFetch();
+    });
+    connect(&m_fetcher, &Fetcher::problemsChanged, this, &Backend::problemsChanged);
+
+    // Times in the window are relative ("3h ago"), so they need a clock; it
+    // runs only while the window has the keyboard, and catches up when it
+    // gets it back.
+    m_minute.setInterval(60 * 1000);
+    connect(&m_minute, &QTimer::timeout, this, [this] {
+        m_now = m_clock();
+        emit nowChanged();
+    });
+    // Not a poll: one timer, set for the moment the next source is due.
+    m_due.setSingleShot(true);
+    connect(&m_due, &QTimer::timeout, this, [this] {
+        m_fetcher.fetchDue();
+        scheduleNextFetch();
+    });
+
+    for (const char *pane : {"news", "vulns", "kev", "ctf", "intel"})
+        rebuild(pane);
+}
+
+void Backend::start() {
+    m_started = true;
+    m_fetcher.fetchDue();
+    scheduleNextFetch();
+}
+
+void Backend::scheduleNextFetch() {
+    // A source in flight is not counted, so this is never a busy loop.
+    m_due.start(int(qMax<qint64>(5, m_fetcher.nextDueIn() + 1) * 1000));
+}
+
+void Backend::refresh() {
+    m_now = m_clock();
+    emit nowChanged();
+    m_fetcher.fetchDue(true);
+    if (m_started)
+        scheduleNextFetch();
+}
+
+void Backend::setActive(bool active) {
+    if (active == m_active)
+        return;
+    m_active = active;
+    if (active) {
+        m_now = m_clock();
+        emit nowChanged();
+        m_minute.start();
+    } else {
+        m_minute.stop();
+    }
+    emit activeChanged();
+}
+
+RowModel *Backend::model(const QString &pane) {
+    return pane == "news" ? &m_news : pane == "vulns" ? &m_vulns : pane == "kev" ? &m_kev : pane == "ctf" ? &m_ctf : nullptr;
+}
+
+void Backend::rebuild(const QString &pane) {
+    if (pane == "news")
+        rebuildNews();
+    else if (pane == "vulns")
+        rebuildVulns();
+    else if (pane == "kev")
+        rebuildKev();
+    else if (pane == "ctf")
+        rebuildCtf();
+    else if (pane == "intel")
+        rebuildIntel();
+}
+
+void Backend::rebuildNews() {
+    static const QRegularExpression reply("^(?:(?:Re|RE|Fwd|FW|Fw)\\s*:\\s*)*(.*)$",
+                                          QRegularExpression::DotMatchesEverythingOption);
+    static const QRegularExpression leadingCve("^(CVE-\\d+-\\d+):");
+    static const QRegularExpression projectOf("^(?:CVE-\\d+-\\d+:\\s*)?(?:\\[[^\\]]*\\]\\s*)*([^:\\[]{2,40}):\\s");
+    static const QRegularExpression restOf("^(?:CVE-\\d+-\\d+:\\s*)?(?:[^:]{2,40}:\\s*)?(.*)$",
+                                           QRegularExpression::DotMatchesEverythingOption);
+    const qint64 now = m_clock();
+    const bool searching = !m_search.isEmpty();
+    QList<Entry> entries;
+
+    for (const Item &item : m_store->items("news", now - 7 * day, m_search)) {
+        Entry entry;
+        entry.row = {
+            {"key", item.id},      {"kind", "news"},      {"src", item.source},
+            {"tint", tint(item.source)}, {"title", item.title}, {"url", item.url},
+            {"t", item.time},      {"read", item.read},   {"ids", QStringList{item.id}},
+            {"group", false},      {"open", false},       {"child", false},
+        };
+        entry.text = item.title.toLower();
+        entries << entry;
+    }
+
+    // oss-security: a thread and its replies are one row, and so are the
+    // threads of one project, which announces its CVEs a post each.
+    struct Post {
+        Item item;
+        QString thread, project, cve;
+        int rank = 0;
+    };
+    QStringList projectOrder;
+    QHash<QString, QList<Post>> projects;
+    for (const Item &item : m_store->items("oss", now - 4 * day, m_search)) {
+        Post post;
+        post.item = item;
+        post.thread = reply.match(item.title).captured(1).trimmed();
+        if (post.thread.isEmpty())
+            post.thread = item.title;
+        post.rank = rank(item.extra.value("sev").toString());
+        post.cve = leadingCve.match(post.thread).captured(1);
+        post.project = projectOf.match(post.thread).captured(1).trimmed();
+        const QString key = (post.project.isEmpty() ? post.thread : post.project).toLower();
+        if (!projects.contains(key))
+            projectOrder << key;
+        projects[key] << post;
+    }
+    for (const QString &projectKey : std::as_const(projectOrder)) {
+        const QList<Post> &posts = projects[projectKey]; // newest first
+        QStringList threadOrder;
+        QHash<QString, QList<Post>> threads;
+        for (const Post &post : posts) {
+            if (!threads.contains(post.thread))
+                threadOrder << post.thread;
+            threads[post.thread] << post;
+        }
+        const Post &worst = *std::max_element(posts.begin(), posts.end(),
+                                              [](const Post &a, const Post &b) { return a.rank < b.rank; });
+        QSet<QString> cves;
+        for (const Post &post : posts)
+            if (!post.cve.isEmpty())
+                cves << post.cve;
+
+        // A thread is as read as its newest post, so a reply brings it back.
+        Entry entry;
+        const QString key = "oss:" + projectKey;
+        QStringList ids, texts;
+        int unreadThreads = 0;
+        for (const QString &thread : std::as_const(threadOrder)) {
+            const Post &newest = threads[thread].first();
+            ids << newest.item.id;
+            texts << thread.toLower();
+            unreadThreads += newest.item.read ? 0 : 1;
+            entry.children << QVariantMap{
+                {"key", newest.item.id}, {"kind", "oss"},           {"child", true},
+                {"group", false},        {"open", false},           {"title", thread},
+                {"url", newest.item.url}, {"t", newest.item.time},  {"read", newest.item.read},
+                {"sev", newest.item.extra.value("sev").toString()}, {"rank", newest.rank},
+                {"replies", int(threads[thread].size()) - 1},       {"ids", QStringList{newest.item.id}},
+            };
+        }
+        const bool several = threadOrder.size() > 1;
+        const QString first = threadOrder.first();
+        entry.row = {
+            {"key", key},
+            {"kind", "oss"},
+            {"src", "OSS-SEC"},
+            {"tint", "blue"},
+            {"title", first},
+            {"project", posts.first().project},
+            {"rest", restOf.match(first).captured(1)},
+            {"cves", int(cves.size())},
+            {"count", int(threadOrder.size())},
+            {"replies", int(posts.size() - threadOrder.size())},
+            {"url", posts.first().item.url},
+            {"t", posts.first().item.time},
+            {"sev", worst.item.extra.value("sev").toString()},
+            {"score", worst.item.extra.value("score").toString()},
+            {"rank", worst.rank},
+            {"ids", ids},
+            {"unread", unreadThreads},
+            {"read", unreadThreads == 0},
+            {"group", several},
+            {"open", several && m_unfolded.contains(key)},
+            {"child", false},
+        };
+        entry.text = texts.join(' ');
+        entries << entry;
+    }
+    m_headlines = entries.size();
+
+    // The topics and the user's own words pick the headlines; the mailing
+    // list always shows, and a search looks at everything.
+    QStringList words = m_words;
+    for (const QString &topic : std::as_const(m_topics))
+        words << topicWords().value(topic);
+    if (!searching && !words.isEmpty()) {
+        QStringList escaped;
+        for (const QString &word : std::as_const(words))
+            escaped << QRegularExpression::escape(word);
+        const QRegularExpression wanted("\\b(?:" + escaped.join('|') + ")\\b");
+        entries.removeIf([&](const Entry &entry) {
+            return entry.row.value("kind") != "oss" && !wanted.match(entry.text).hasMatch();
+        });
+    }
+
+    std::stable_sort(entries.begin(), entries.end(), [](const Entry &a, const Entry &b) {
+        return a.row.value("t").toLongLong() > b.row.value("t").toLongLong();
+    });
+    if (entries.size() > mostRows)
+        entries.resize(mostRows);
+
+    m_headlinesShown = entries.size();
+    m_unreadNews = unread(entries);
+    m_fresh = std::count_if(entries.begin(), entries.end(), [now](const Entry &entry) {
+        return !entry.row.value("read").toBool() && entry.row.value("t").toLongLong() > now - day;
+    });
+    m_news.setRows(flatten(entries));
+    emit statusChanged();
+}
+
+void Backend::rebuildVulns() {
+    const qint64 now = m_clock();
+    const bool searching = !m_search.isEmpty();
+    // One row per package: its worst severity, how many advisories, the newest first.
+    QStringList order;
+    QHash<QString, QList<Item>> packages;
+    for (const Item &item : m_store->items("advisory", now - 90 * day, m_search)) {
+        const QString severity = item.extra.value("sev").toString();
+        if (!m_ecosystems.contains(item.source))
+            continue;
+        if (!m_allSeverities && !searching && rank(severity) < 3)
+            continue;
+        const QString key = "adv:" + item.source + ":" + item.extra.value("pkg").toString();
+        if (!packages.contains(key))
+            order << key;
+        packages[key] << item;
+    }
+
+    QList<Entry> entries;
+    for (const QString &key : std::as_const(order)) {
+        const QList<Item> &items = packages[key];
+        const Item &newest = items.first();
+        Entry entry;
+        QStringList ids;
+        int worst = 0, unfixed = 0, unreadItems = 0;
+        QString worstSeverity;
+        for (const Item &item : items) {
+            const QString severity = item.extra.value("sev").toString();
+            const QString cve = item.extra.value("cve").toString();
+            const QString fixed = item.extra.value("fixed").toString();
+            ids << item.id;
+            unfixed += fixed.isEmpty() ? 1 : 0;
+            unreadItems += item.read ? 0 : 1;
+            if (rank(severity) > worst || worstSeverity.isEmpty()) {
+                worst = rank(severity);
+                worstSeverity = severity;
+            }
+            entry.children << QVariantMap{
+                {"key", item.id},  {"kind", "advisory"}, {"child", true},        {"group", false},
+                {"open", false},   {"title", item.title}, {"url", item.url},     {"t", item.time},
+                {"read", item.read}, {"sev", severity},  {"rank", rank(severity)}, {"id", cve.isEmpty() ? item.id : cve},
+                {"fixed", fixed},  {"ids", QStringList{item.id}},
+            };
+        }
+        const bool several = items.size() > 1;
+        const QString cve = newest.extra.value("cve").toString();
+        entry.row = {
+            {"key", key},
+            {"kind", "advisory"},
+            {"eco", ecosystemLabel(newest.source)},
+            {"pkg", newest.extra.value("pkg").toString()},
+            {"title", newest.title},
+            {"url", newest.url},
+            {"t", newest.time},
+            {"sev", worstSeverity},
+            {"rank", worst},
+            {"id", cve.isEmpty() ? newest.id : cve},
+            {"fixed", newest.extra.value("fixed").toString()},
+            {"count", int(items.size())},
+            {"unfixed", unfixed},
+            {"ids", ids},
+            {"unread", unreadItems},
+            {"read", unreadItems == 0},
+            {"group", several},
+            {"open", several && m_unfolded.contains(key)},
+            {"child", false},
+        };
+        entries << entry;
+    }
+    if (entries.size() > mostRows)
+        entries.resize(mostRows);
+    m_unreadVulns = unread(entries);
+    m_vulns.setRows(flatten(entries));
+    emit statusChanged();
+}
+
+void Backend::rebuildKev() {
+    const qint64 now = m_clock();
+    // The catalog goes back to 2021; the list is its last three months, and
+    // a search reaches all of it.
+    QList<QVariantMap> rows;
+    int unreadRows = 0;
+    for (const Item &item : m_store->items("kev", now - 90 * day, m_search)) {
+        if (rows.size() == mostRows)
+            break;
+        unreadRows += item.read ? 0 : 1;
+        // CISA's name for a flaw mostly starts with the vendor and product
+        // the row already shows on the line above.
+        const QString vendor = item.extra.value("vendor").toString();
+        const QString product = item.extra.value("product").toString();
+        QString flaw = item.title;
+        if (flaw.startsWith(vendor + ' ' + product + ' ', Qt::CaseInsensitive))
+            flaw = flaw.mid(vendor.size() + product.size() + 2);
+        rows << QVariantMap{
+            {"key", item.id},
+            {"kind", "kev"},
+            {"cve", item.extra.value("cve").toString()},
+            {"vendor", vendor},
+            {"product", product},
+            {"title", item.title},
+            {"flaw", flaw},
+            {"url", item.url},
+            {"t", item.time},
+            {"due", item.extra.value("due").toString()},
+            {"ransom", item.extra.value("ransom").toBool()},
+            {"read", item.read},
+            {"ids", QStringList{item.id}},
+            {"group", false},
+            {"open", false},
+            {"child", false},
+        };
+    }
+    m_unreadKev = unreadRows;
+    m_kevWeek = m_store->count("kev", now - 7 * day);
+    m_kevTotal = m_store->count("kev");
+    m_kev.setRows(rows);
+    emit statusChanged();
+}
+
+void Backend::rebuildCtf() {
+    const qint64 now = m_clock();
+    // Soonest first, and without the ones that are over.
+    QList<QVariantMap> rows;
+    QList<Item> events = m_store->items("ctf", 0, m_search);
+    std::reverse(events.begin(), events.end());
+    for (const Item &item : std::as_const(events)) {
+        const qint64 finish = item.extra.value("finish").toInteger();
+        if (finish <= now)
+            continue;
+        rows << QVariantMap{
+            {"key", item.id},
+            {"kind", "ctf"},
+            {"title", item.title},
+            {"url", item.url},
+            {"t", item.time},
+            {"finish", finish},
+            {"format", item.extra.value("format").toString()},
+            {"weight", item.extra.value("weight").toDouble()},
+            {"onsite", item.extra.value("onsite").toBool()},
+            {"read", false},
+            {"ids", QStringList()},
+            {"group", false},
+            {"open", false},
+            {"child", false},
+        };
+    }
+    m_ctf.setRows(rows);
+}
+
+void Backend::rebuildIntel() {
+    m_infocon = m_store->value("intel:infocon");
+    m_portsDate = m_store->value("intel:portsDate");
+    m_botnets = m_store->value("intel:c2", "-1").toInt();
+    m_ports.clear();
+    const QJsonArray ranks = QJsonDocument::fromJson(m_store->value("intel:ports").toUtf8()).array();
+    qint64 most = 1;
+    for (const QJsonValue &entry : ranks)
+        most = qMax(most, entry.toObject().value("records").toInteger());
+    for (const QJsonValue &entry : ranks) {
+        const qint64 records = entry.toObject().value("records").toInteger();
+        m_ports << QVariantMap{{"port", entry.toObject().value("port").toInt()},
+                               {"records", records},
+                               {"share", double(records) / double(most)}};
+    }
+    emit intelChanged();
+}
+
+void Backend::activate(const QString &pane, int index) {
+    RowModel *list = model(pane);
+    const QVariantMap row = list ? list->get(index) : QVariantMap();
+    if (row.isEmpty())
+        return;
+    const QString key = row.value("key").toString();
+    if (row.value("group").toBool()) {
+        if (!m_unfolded.remove(key))
+            m_unfolded.insert(key);
+        rebuild(pane);
+        return;
+    }
+    const QString url = row.value("url").toString();
+    m_store->setRead(row.value("ids").toStringList(), true);
+    rebuild(pane);
+    // The store only holds web links, and this is where one is acted on, so
+    // it is checked here once more.
+    if (Parse::isWebUrl(url))
+        m_open(QUrl(url));
+}
+
+void Backend::toggleRead(const QString &pane, int index) {
+    RowModel *list = model(pane);
+    const QVariantMap row = list ? list->get(index) : QVariantMap();
+    const QStringList ids = row.value("ids").toStringList();
+    if (ids.isEmpty())
+        return;
+    m_store->setRead(ids, !row.value("read").toBool());
+    rebuild(pane);
+}
+
+void Backend::markAllRead(const QString &pane) {
+    RowModel *list = model(pane);
+    if (!list)
+        return;
+    QStringList ids;
+    for (const QVariantMap &row : list->rows())
+        ids << row.value("ids").toStringList();
+    m_store->setRead(ids, true);
+    rebuild(pane);
+}
+
+void Backend::openSite(const QString &pane) {
+    static const QHash<QString, QString> sites{
+        {"news", "https://seclists.org/oss-sec/"},
+        {"vulns", "https://github.com/advisories"},
+        {"kev", "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"},
+        {"intel", "https://isc.sans.edu/"},
+        {"ctf", "https://ctftime.org/event/list/upcoming"},
+    };
+    if (sites.contains(pane))
+        m_open(QUrl(sites.value(pane)));
+}
+
+void Backend::setSearch(const QString &search) {
+    const QString trimmed = search.trimmed();
+    if (trimmed == m_search)
+        return;
+    m_search = trimmed;
+    emit searchChanged();
+    for (const char *pane : {"news", "vulns", "kev", "ctf"})
+        rebuild(pane);
+}
+
+QStringList Backend::topicNames() const {
+    return topicOrder();
+}
+
+QVariantList Backend::ecosystemList() const {
+    QVariantList list;
+    for (const QString &ecosystem : Fetcher::allEcosystems())
+        list << QVariantMap{{"eco", ecosystem}, {"label", ecosystemLabel(ecosystem)}};
+    return list;
+}
+
+void Backend::toggleTopic(const QString &topic) {
+    if (!topicOrder().contains(topic))
+        return;
+    if (!m_topics.removeOne(topic))
+        m_topics << topic;
+    m_store->setList("topics", m_topics);
+    emit filtersChanged();
+    rebuildNews();
+}
+
+bool Backend::addWord(const QString &word) {
+    static const QRegularExpression plain("^[a-z0-9 ._-]{1,40}$");
+    const QString added = word.simplified().toLower();
+    if (!plain.match(added).hasMatch() || m_words.contains(added))
+        return false;
+    m_words << added;
+    m_store->setList("words", m_words);
+    emit filtersChanged();
+    rebuildNews();
+    return true;
+}
+
+void Backend::removeWord(const QString &word) {
+    if (!m_words.removeOne(word))
+        return;
+    m_store->setList("words", m_words);
+    emit filtersChanged();
+    rebuildNews();
+}
+
+void Backend::toggleEcosystem(const QString &ecosystem) {
+    if (!Fetcher::allEcosystems().contains(ecosystem))
+        return;
+    if (!m_ecosystems.removeOne(ecosystem))
+        m_ecosystems << ecosystem;
+    m_store->setList("ecosystems", m_ecosystems);
+    m_fetcher.setEcosystems(m_ecosystems);
+    emit filtersChanged();
+    rebuildVulns();
+    // One just turned on has never been asked, so it is due now.
+    if (m_started)
+        m_fetcher.fetchDue();
+}
+
+void Backend::toggleAllSeverities() {
+    m_allSeverities = !m_allSeverities;
+    m_store->setValue("allSeverities", m_allSeverities ? "1" : "0");
+    emit filtersChanged();
+    rebuildVulns();
+}

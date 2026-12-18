@@ -1,0 +1,130 @@
+[
+ {
+  "organizers": [
+   {
+    "id": 1,
+    "name": "Organizers"
+   }
+  ],
+  "ctftime_url": "https://ctftime.org/event/3523/",
+  "ctf_id": 1784,
+  "weight": 0.0,
+  "duration": {
+   "hours": 2,
+   "days": 0
+  },
+  "live_feed": "",
+  "logo": "",
+  "id": 3523,
+  "title": "Root the Night: OffSec Dubai Chapter CTF 2026",
+  "start": "2026-12-18T14:00:00+00:00",
+  "participants": 22,
+  "location": "UAE, Dubai",
+  "finish": "2026-12-18T16:00:00+00:00",
+  "description": "",
+  "format": "Jeopardy",
+  "is_votable_now": false,
+  "prizes": "",
+  "format_id": 1,
+  "onsite": true,
+  "restrictions": "Open",
+  "url": "",
+  "public_votable": false
+ },
+ {
+  "organizers": [
+   {
+    "id": 1,
+    "name": "Organizers"
+   }
+  ],
+  "ctftime_url": "https://ctftime.org/event/3520/",
+  "ctf_id": 105,
+  "weight": 0.0,
+  "duration": {
+   "hours": 11,
+   "days": 1
+  },
+  "live_feed": "",
+  "logo": "",
+  "id": 3520,
+  "title": "Securinets CTF Finals 2026",
+  "start": "2026-12-19T08:00:00+00:00",
+  "participants": 0,
+  "location": "INSAT University, Tunis, Tunisia",
+  "finish": "2026-12-20T19:00:00+00:00",
+  "description": "",
+  "format": "Jeopardy",
+  "is_votable_now": false,
+  "prizes": "",
+  "format_id": 1,
+  "onsite": true,
+  "restrictions": "Prequalified",
+  "url": "",
+  "public_votable": false
+ },
+ {
+  "organizers": [
+   {
+    "id": 1,
+    "name": "Organizers"
+   }
+  ],
+  "ctftime_url": "https://ctftime.org/event/3490/",
+  "ctf_id": 1739,
+  "weight": 0,
+  "duration": {
+   "hours": 0,
+   "days": 1
+  },
+  "live_feed": "",
+  "logo": "",
+  "id": 3490,
+  "title": "Cyber Ninja CTF 2026 - BLACKOUT",
+  "start": "2026-12-19T09:00:00+00:00",
+  "participants": 0,
+  "location": "",
+  "finish": "2026-12-20T09:00:00+00:00",
+  "description": "",
+  "format": "Jeopardy",
+  "is_votable_now": false,
+  "prizes": "",
+  "format_id": 1,
+  "onsite": false,
+  "restrictions": "Individual",
+  "url": "",
+  "public_votable": false
+ },
+ {
+  "organizers": [
+   {
+    "id": 1,
+    "name": "Organizers"
+   }
+  ],
+  "ctftime_url": "https://ctftime.org/event/3472/",
+  "ctf_id": 49,
+  "weight": 77.38,
+  "duration": {
+   "hours": 0,
+   "days": 1
+  },
+  "live_feed": "",
+  "logo": "",
+  "id": 3472,
+  "title": "BackdoorCTF 2026",
+  "start": "2026-12-19T12:00:00+00:00",
+  "participants": 215,
+  "location": "",
+  "finish": "2026-12-20T12:00:00+00:00",
+  "description": "",
+  "format": "Jeopardy",
+  "is_votable_now": false,
+  "prizes": "",
+  "format_id": 1,
+  "onsite": false,
+  "restrictions": "Open",
+  "url": "",
+  "public_votable": true
+ }
+]

@@ -1,0 +1,20 @@
+<RCC>
+    <qresource prefix="/">
+        <file>Main.qml</file>
+        <file>BriefPane.qml</file>
+        <file>RowList.qml</file>
+        <file>RowFrame.qml</file>
+        <file>NewsRow.qml</file>
+        <file>VulnRow.qml</file>
+        <file>KevRow.qml</file>
+        <file>CtfRow.qml</file>
+        <file>Badge.qml</file>
+        <file>Chip.qml</file>
+        <file>Stat.qml</file>
+        <file>PlainLabel.qml</file>
+        <file>format.js</file>
+        <file alias="secops.svg">../share/secops.svg</file>
+        <file>i18n/en.json</file>
+        <file>i18n/da.json</file>
+    </qresource>
+</RCC>

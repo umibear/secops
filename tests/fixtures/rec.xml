@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0">
+    <channel>
+        <title>The Record from Recorded Future News</title>
+        <link>https://rec.example/feed</link>
+        <description>Made-up items for the test fixture.</description>
+        <lastBuildDate>Thu, 17 Dec 2026 19:33:00 GMT</lastBuildDate>
+        <docs>https://validator.w3.org/feed/docs/rss2.html</docs>
+        <language>en</language>
+        <item>
+            <title><![CDATA[Spyware vendor built a zero-click exploit for a messaging app, researchers say]]></title>
+            <link>https://rec.example/fixture-1</link>
+            <guid>https://rec.example/fixture-1</guid>
+            <pubDate>Thu, 17 Dec 2026 19:33:00 GMT</pubDate>
+            <description><![CDATA[A made-up summary for the test fixture.]]></description>
+            <enclosure url="http://rec.example/uploads/fixture-1.jpg" length="0" type="image/jpg"/>
+        </item>
+        <item>
+            <title><![CDATA[Provincial government says citizen data was stolen during a cyberattack]]></title>
+            <link>https://rec.example/fixture-2</link>
+            <guid>https://rec.example/fixture-2</guid>
+            <pubDate>Thu, 17 Dec 2026 17:45:00 GMT</pubDate>
+            <description><![CDATA[A made-up summary for the test fixture.]]></description>
+            <enclosure url="http://rec.example/uploads/fixture-2.jpg" length="0" type="image/jpg"/>
+        </item>
+        <item>
+            <title><![CDATA[Lawmakers vote to extend a surveillance law, with obstacles ahead]]></title>
+            <link>https://rec.example/fixture-3</link>
+            <guid>https://rec.example/fixture-3</guid>
+            <pubDate>Thu, 17 Dec 2026 14:59:00 GMT</pubDate>
+            <description><![CDATA[A made-up summary for the test fixture.]]></description>
+            <enclosure url="http://rec.example/uploads/fixture-3.jpg" length="0" type="image/jpg"/>
+        </item>
+        <item>
+            <title><![CDATA[Search company agrees to a $1 billion fine over defaults for children]]></title>
+            <link>https://rec.example/fixture-4</link>
+            <guid>https://rec.example/fixture-4</guid>
+            <pubDate>Thu, 17 Dec 2026 14:30:00 GMT</pubDate>
+            <description><![CDATA[A made-up summary for the test fixture.]]></description>
+            <enclosure url="http://rec.example/uploads/fixture-4.jpg" length="0" type="image/jpg"/>
+        </item>
+
+    </channel>
+</rss><!-- generated at 2026-12-18T07:11:53.508Z -->

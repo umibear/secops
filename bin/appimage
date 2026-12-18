@@ -1,0 +1,98 @@
+#!/bin/bash
+set -euo pipefail
+
+# Builds dist/SecOps-<version>-x86_64.AppImage: the app with its own Qt, for a
+# desktop that has no package for it. The image runs wherever glibc is at least
+# as new as the machine it was built on, so releases are built on the oldest
+# Ubuntu that GitHub still runs (.github/workflows/release.yml); one built on a
+# rolling distribution runs there and on little else.
+#
+# Needs cmake, a compiler, curl, file, patchelf, and a Qt 6: the one whose qmake is named
+# in QMAKE, else the first qmake6 or qmake on PATH. Run it under a session bus
+# (dbus-run-session), as the tests it runs first need one.
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+work="$root/build/appimage"
+tools="$work/tools"
+appdir="$work/AppDir"
+
+QMAKE="${QMAKE:-$(command -v qmake6 || command -v qmake)}"
+export QMAKE
+qt="$("$QMAKE" -query QT_INSTALL_PREFIX)"
+
+# The packaging tools are programs run on the build machine, so each is one
+# named release with a checksum, never whatever "continuous" is today.
+fetch() {
+  local file="$tools/$1" url="$2" sum="$3"
+  mkdir -p "$tools"
+  [[ -f "$file" ]] || curl -fsSL --retry 3 -o "$file" "$url"
+  echo "$sum  $file" | sha256sum --check --quiet
+  chmod +x "$file"
+}
+fetch linuxdeploy-x86_64.AppImage \
+  https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage \
+  c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d
+fetch linuxdeploy-plugin-qt-x86_64.AppImage \
+  https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-qt-x86_64.AppImage \
+  15106be885c1c48a021198e7e1e9a48ce9d02a86dd0a1848f00bdbf3c1c92724
+
+cmake -S "$root" -B "$work/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$qt" -DCMAKE_INSTALL_PREFIX=/usr >/dev/null
+cmake --build "$work/build" -j"$(nproc)"
+# What ships is what was tested: the same build, against the Qt it carries.
+QT_QPA_PLATFORM=offscreen ctest --test-dir "$work/build" --output-on-failure --no-tests=error
+
+rm -rf "$appdir"
+DESTDIR="$appdir" cmake --install "$work/build" >/dev/null
+
+# The image hands Qt on to whoever downloads it, and Qt's license asks that
+# they are told so and given its text; the tool only knows the licenses of
+# libraries that came from a package.
+licenses="$appdir/usr/share/licenses/secops"
+mkdir -p "$licenses/third-party"
+cp "$root"/packaging/licenses/*.txt "$licenses/third-party/"
+sed "s/@QT_VERSION@/$("$QMAKE" -query QT_VERSION)/" "$root/packaging/THIRD-PARTY.md" > "$licenses/THIRD-PARTY.md"
+
+# Qt's CMake files have every app link libOpenGL and libGLX. SecOps calls
+# neither and Qt's own libraries use libGL, which every desktop has; the other
+# two a stock Debian or Fedora can lack, and the app would not start there.
+patchelf --remove-needed libOpenGL.so.0 --remove-needed libGLX.so.0 "$appdir/usr/bin/secops"
+
+# The version lives in main.cpp, so the binary is asked for it.
+version="$("$work/build/secops" --version | awk '{print $2}')"
+mkdir -p "$root/dist"
+output="$root/dist/SecOps-$version-x86_64.AppImage"
+
+# Qt's SQL plugins for database servers need client libraries nobody has
+# installed, and the tool gives up at the first it cannot find. SecOps uses
+# SQLite alone, so the tool is shown a copy of the plugins without the others,
+# by a qmake that answers as the real one does except for where they are.
+plugins="$work/plugins"
+rm -rf "$plugins"
+cp -a "$("$QMAKE" -query QT_INSTALL_PLUGINS)" "$plugins"
+find "$plugins/sqldrivers" -name '*.so' ! -name 'libqsqlite.so' -delete
+cat > "$work/qmake" <<WRAPPER
+#!/bin/bash
+set -o pipefail
+"$QMAKE" "\$@" | sed "s|^QT_INSTALL_PLUGINS:.*|QT_INSTALL_PLUGINS:$plugins|"
+WRAPPER
+chmod +x "$work/qmake"
+
+# AppImages are mounted with FUSE, which a container has none of; unpacking
+# the tools and running them works everywhere.
+export APPIMAGE_EXTRACT_AND_RUN=1
+export QML_SOURCES_PATHS="$root/src"
+# Nothing links to these, so the tool has to be told: the Wayland platform
+# with its shells and decorations, the offscreen one that --version and
+# --help run on, and SVG for the window's icon.
+export EXTRA_PLATFORM_PLUGINS="libqwayland.so;libqoffscreen.so"
+export EXTRA_QT_MODULES="svg;waylandcompositor"
+export LINUXDEPLOY_OUTPUT_VERSION="$version"
+export OUTPUT="$output"
+cd "$work"
+# An installed binary no longer says where its Qt is, so the tool is told.
+QMAKE="$work/qmake" LD_LIBRARY_PATH="$qt/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+  "$tools/linuxdeploy-x86_64.AppImage" --appdir "$appdir" --plugin qt --output appimage \
+  --desktop-file "$appdir/usr/share/applications/secops.desktop" \
+  --icon-file "$root/share/secops.svg"
+
+echo "$output"

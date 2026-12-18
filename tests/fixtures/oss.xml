@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Open Source Security</title>
+    <link>https://seclists.org/#oss-sec</link>
+    <atom:link href="https://seclists.org/rss/oss-sec.rss" rel="self" type="application/rss+xml" />
+    <language>en-us</language>
+    <description>Discussion of security flaws, concepts, and practices in the Open Source community</description>
+    <pubDate>Fri, 18 Dec 2026 00:15:08 GMT</pubDate>
+    <lastBuildDate>Fri, 18 Dec 2026 00:15:08 GMT</lastBuildDate>
+<!-- MHonArc v2.6.19 -->
+
+ 
+
+  <item>
+    <title>Template-Toolkit versions before 3.107 for Perl (12 CVEs)</title>
+    <link>https://seclists.org/oss-sec/2026/q4/1242</link>
+    <description>&lt;p&gt;Posted by a list member on Dec 17&lt;/p&gt;A made-up body for the test fixture.&lt;br&gt;
+</description>
+    <pubDate>Fri, 18 Dec 2026 00:12:52 GMT</pubDate>
+    <guid isPermaLink="true">https://seclists.org/oss-sec/2026/q4/1242</guid>
+  </item>
+
+
+  <item>
+    <title>Re: Node.js 26 is vulnerable to RCE</title>
+    <link>https://seclists.org/oss-sec/2026/q4/1241</link>
+    <description>&lt;p&gt;Posted by a list member on Dec 17&lt;/p&gt;A made-up body for the test fixture.&lt;br&gt;
+</description>
+    <pubDate>Thu, 17 Dec 2026 21:39:56 GMT</pubDate>
+    <guid isPermaLink="true">https://seclists.org/oss-sec/2026/q4/1241</guid>
+  </item>
+  <item>
+    <title>Node.js 26 is vulnerable to RCE</title>
+    <link>https://seclists.org/oss-sec/2026/q4/1240</link>
+    <description>&lt;p&gt;Posted by a list member on Dec 17&lt;/p&gt;A made-up body for the test fixture.&lt;br&gt;
+</description>
+    <pubDate>Thu, 17 Dec 2026 21:22:42 GMT</pubDate>
+    <guid isPermaLink="true">https://seclists.org/oss-sec/2026/q4/1240</guid>
+  </item>
+  <item>
+    <title>Fw: [racktables-users] RackTables 0.22.1 fixes CVE-2026-74910, please upgrade</title>
+    <link>https://seclists.org/oss-sec/2026/q4/1239</link>
+    <description>&lt;p&gt;Posted by a list member on Dec 17&lt;/p&gt;A made-up body for the test fixture.&lt;br&gt;
+</description>
+    <pubDate>Thu, 17 Dec 2026 21:20:44 GMT</pubDate>
+    <guid isPermaLink="true">https://seclists.org/oss-sec/2026/q4/1239</guid>
+  </item>
+  <item>
+    <title>Apache SpamAssassin 4.0.3 released: fixes for 60 security issues</title>
+    <link>https://seclists.org/oss-sec/2026/q4/1238</link>
+    <description>&lt;p&gt;Posted by a list member on Dec 17&lt;/p&gt;A made-up body for the test fixture.&lt;br&gt;
+</description>
+    <pubDate>Thu, 17 Dec 2026 21:18:35 GMT</pubDate>
+    <guid isPermaLink="true">https://seclists.org/oss-sec/2026/q4/1238</guid>
+  </item>
+  <item>
+    <title>[OSSA-2026-061] OpenStack Glance: Image ownership can be changed through the JSON-PATCH add operation (CVE-2026-145740)</title>
+    <link>https://seclists.org/oss-sec/2026/q4/1237</link>
+    <description>&lt;p&gt;Posted by a list member on Dec 17&lt;/p&gt;A made-up body for the test fixture.&lt;br&gt;
+</description>
+    <pubDate>Thu, 17 Dec 2026 21:16:34 GMT</pubDate>
+    <guid isPermaLink="true">https://seclists.org/oss-sec/2026/q4/1237</guid>
+  </item>
+  <item>
+    <title>[OSSA-2026-060] OpenStack glance_store: glance_store single-tenant Swift SSRF leaks configured application credential (CVE-2026-144710)</title>
+    <link>https://seclists.org/oss-sec/2026/q4/1236</link>
+    <description>&lt;p&gt;Posted by a list member on Dec 17&lt;/p&gt;A made-up body for the test fixture.&lt;br&gt;
+</description>
+    <pubDate>Thu, 17 Dec 2026 21:13:38 GMT</pubDate>
+    <guid isPermaLink="true">https://seclists.org/oss-sec/2026/q4/1236</guid>
+  </item>
+  <item>
+    <title>[OSSA-2026-059] OpenStack Manila: Manila IPv6 access rule injection exposes NFS server root file system (CVE-2026-154844) Errata 1</title>
+    <link>https://seclists.org/oss-sec/2026/q4/1235</link>
+    <description>&lt;p&gt;Posted by a list member on Dec 17&lt;/p&gt;A made-up body for the test fixture.&lt;br&gt;
+</description>
+    <pubDate>Thu, 17 Dec 2026 21:11:24 GMT</pubDate>
+    <guid isPermaLink="true">https://seclists.org/oss-sec/2026/q4/1235</guid>
+  </item>
+  <item>
+    <title>CVE-2026-150738: Apache Jena Fuseki: SHACL SERVICE check bypass in Fuseki 6.3.0</title>
+    <link>https://seclists.org/oss-sec/2026/q4/1234</link>
+    <description>&lt;p&gt;Posted by a list member on Dec 17&lt;/p&gt;Severity: important &lt;br&gt;
+A made-up body for the test fixture.&lt;br&gt;
+</description>
+    <pubDate>Thu, 17 Dec 2026 21:05:30 GMT</pubDate>
+    <guid isPermaLink="true">https://seclists.org/oss-sec/2026/q4/1234</guid>
+  </item>
+  <item>
+    <title>CVE-2026-150752: Apache Jena Fuseki: Possible bypass of guard for admin paths</title>
+    <link>https://seclists.org/oss-sec/2026/q4/1233</link>
+    <description>&lt;p&gt;Posted by a list member on Dec 17&lt;/p&gt;Severity: critical &lt;br&gt;
+A made-up body for the test fixture.&lt;br&gt;
+</description>
+    <pubDate>Thu, 17 Dec 2026 20:57:01 GMT</pubDate>
+    <guid isPermaLink="true">https://seclists.org/oss-sec/2026/q4/1233</guid>
+  </item>
+  <item>
+    <title>CVE-2026-154815: Apache IoTDB MCP Server: IoTDB MCP Server strict read-only mode still lets SELECT ... INTO write data</title>
+    <link>https://seclists.org/oss-sec/2026/q4/1232</link>
+    <description>&lt;p&gt;Posted by a list member on Dec 17&lt;/p&gt;Severity: moderate &lt;br&gt;
+A made-up body for the test fixture.&lt;br&gt;
+</description>
+    <pubDate>Thu, 17 Dec 2026 20:51:33 GMT</pubDate>
+    <guid isPermaLink="true">https://seclists.org/oss-sec/2026/q4/1232</guid>
+  </item>
+  <item>
+    <title>Re: CVE-2026-145930 &quot;Dirty Wrap&quot;: Linux privilege escalation on every kernel from v4.20 (2018) to v7.4-rc6</title>
+    <link>https://seclists.org/oss-sec/2026/q4/1231</link>
+    <description>&lt;p&gt;Posted by a list member on Dec 17&lt;/p&gt;A made-up body for the test fixture.&lt;br&gt;
+</description>
+    <pubDate>Thu, 17 Dec 2026 20:45:10 GMT</pubDate>
+    <guid isPermaLink="true">https://seclists.org/oss-sec/2026/q4/1231</guid>
+  </item>
+  <item>
+    <title>Re: CVE-2026-145930 &quot;Dirty Wrap&quot;: Linux privilege escalation on every kernel from v4.20 (2018) to v7.4-rc6</title>
+    <link>https://seclists.org/oss-sec/2026/q4/1230</link>
+    <description>&lt;p&gt;Posted by a list member on Dec 17&lt;/p&gt;A made-up body for the test fixture.&lt;br&gt;
+</description>
+    <pubDate>Thu, 17 Dec 2026 20:39:19 GMT</pubDate>
+    <guid isPermaLink="true">https://seclists.org/oss-sec/2026/q4/1230</guid>
+  </item>
+  <item>
+    <title>Apache Pinot 1.6.1 fixes 24 vulnerabilities including code execution and authorization bypasses</title>
+    <link>https://seclists.org/oss-sec/2026/q4/1229</link>
+    <description>&lt;p&gt;Posted by a list member on Dec 17&lt;/p&gt;A made-up body for the test fixture.&lt;br&gt;
+</description>
+    <pubDate>Thu, 17 Dec 2026 06:41:22 GMT</pubDate>
+    <guid isPermaLink="true">https://seclists.org/oss-sec/2026/q4/1229</guid>
+  </item>
+
+
+  <item>
+    <title>RE: CVE-2026-145930 &quot;Dirty Wrap&quot;: Linux privilege escalation on every kernel from v4.20 (2018) to v7.4-rc6</title>
+    <link>https://seclists.org/oss-sec/2026/q4/1228</link>
+    <description>&lt;p&gt;Posted by a list member on Dec 17&lt;/p&gt;A made-up body for the test fixture.&lt;br&gt;
+</description>
+    <pubDate>Wed, 16 Dec 2026 23:58:07 GMT</pubDate>
+    <guid isPermaLink="true">https://seclists.org/oss-sec/2026/q4/1228</guid>
+  </item>
+
+ 
+
+<!-- MHonArc v2.6.19 -->
+  </channel>
+</rss>

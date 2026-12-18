@@ -1,0 +1,97 @@
+{
+  "%1 in the catalog": "%1 in the catalog",
+  "%1 of %2": "%1 of %2",
+  "%1 up": "%1 up",
+  "%1: answered with HTTP %2": "%1: answered with HTTP %2",
+  "%1: asked us to slow down": "%1: asked us to slow down",
+  "%1: no answer (%2)": "%1: no answer (%2)",
+  "%1: the answer was not what it sends": "%1: the answer was not what it sends",
+  "%Ln CVEs": {
+    "one": "%Ln CVE",
+    "other": "%Ln CVEs"
+  },
+  "%Ln KEV added this week": {
+    "one": "%Ln KEV added this week",
+    "other": "%Ln KEV added this week"
+  },
+  "%Ln advisories": {
+    "one": "%Ln advisory",
+    "other": "%Ln advisories"
+  },
+  "%Ln items": {
+    "one": "%Ln item",
+    "other": "%Ln items"
+  },
+  "%Ln new in 24h": {
+    "one": "%Ln new in 24h",
+    "other": "%Ln new in 24h"
+  },
+  "%Ln threads": {
+    "one": "%Ln thread",
+    "other": "%Ln threads"
+  },
+  "%Ln without a fix": {
+    "one": "%Ln without a fix",
+    "other": "%Ln without a fix"
+  },
+  "+ word": "+ word",
+  "+%Ln replies": {
+    "one": "+%Ln reply",
+    "other": "+%Ln replies"
+  },
+  "Add a word, such as openssh or fortinet": "Add a word, such as openssh or fortinet",
+  "Advisories for these ecosystems": "Advisories for these ecosystems",
+  "And with these words": "And with these words",
+  "BOTNET C2": "BOTNET C2",
+  "CTF": "CTF",
+  "Change pane": "Change pane",
+  "Choose topics, words and ecosystems": "Choose topics, words and ecosystems",
+  "EXPLOITED IN THE WILD": "EXPLOITED IN THE WILD",
+  "Fetch what is new": "Fetch what is new",
+  "Filters": "Filters",
+  "Go to the first or the last": "Go to the first or the last",
+  "HEADLINES": "HEADLINES",
+  "Headlines on these topics": "Headlines on these topics",
+  "INFOCON": "INFOCON",
+  "INTEL": "INTEL",
+  "KEV": "KEV",
+  "LIVE": "LIVE",
+  "Mark read or unread": "Mark read or unread",
+  "Mark the whole pane read": "Mark the whole pane read",
+  "Medium and low severity too": "Medium and low severity too",
+  "Move in the list": "Move in the list",
+  "NEWS": "NEWS",
+  "Nothing can be saved: %1": "Nothing can be saved: %1",
+  "Open, or unfold a group": "Open, or unfold a group",
+  "PACKAGE ADVISORIES": "PACKAGE ADVISORIES",
+  "Quit": "Quit",
+  "RANSOMWARE": "RANSOMWARE",
+  "Search  /": "Search  /",
+  "Search everything": "Search everything",
+  "Show or hide the shortcuts": "Show or hide the shortcuts",
+  "THREAT INTEL": "THREAT INTEL",
+  "UPCOMING CTFs": "UPCOMING CTFs",
+  "VULNS": "VULNS",
+  "[%1 new/%2]": "[%1 new/%2]",
+  "all fixed": "all fixed",
+  "fetching…": "fetching…",
+  "fixed in %1": "fixed in %1",
+  "in %1": "in %1",
+  "medium+low": "medium+low",
+  "most attacked ports on %1": "most attacked ports on %1",
+  "no CTFs in the next two weeks": "no CTFs in the next two weeks",
+  "no advisories to show": "no advisories to show",
+  "no fix yet": "no fix yet",
+  "no headlines match these topics": "no headlines match these topics",
+  "no headlines yet": "no headlines yet",
+  "no port ranks yet": "no port ranks yet",
+  "nothing added in the last three months": "nothing added in the last three months",
+  "nothing matches “%1”": "nothing matches “%1”",
+  "now": "now",
+  "online": "online",
+  "onsite": "onsite",
+  "patch by %1": "patch by %1",
+  "pick an ecosystem above": "pick an ecosystem above",
+  "the answer was too large": "the answer was too large",
+  "updating…": "updating…"
+}

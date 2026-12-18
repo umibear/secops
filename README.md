@@ -1,0 +1,132 @@
+# SecOps
+
+![SecOps showing headlines, package advisories, exploited CVEs, threat intel and CTFs](docs/screenshot.png)
+
+A desktop security briefing in one keyboard-driven window: security news on the
+topics you pick, package advisories for your ecosystems, the CVEs being exploited
+right now, the day's threat levels and the CTFs coming up.
+
+- **Headlines** from six sources, filtered by topic and by your own words. The
+  oss-security list always shows, with replies folded into their thread and a
+  project's CVEs into one row.
+- **Package advisories** from GitHub, one row per package with its worst
+  severity and whether a fix exists.
+- **Exploited in the wild**: CISA's catalog, newest first, with the date to
+  patch by and a mark for ransomware use.
+- **Threat intel**: the SANS infocon level, the most attacked ports and the
+  botnet servers online.
+- **CTFs** in the next two weeks, in your own time zone.
+
+Everything is kept in a local database, so what you have read stays read, and a
+search reaches the whole of it, the full CISA catalog included. A wide window
+shows every pane at once; a narrow one shows one pane with tabs.
+
+## Shortcuts
+
+| Key | Action |
+|---|---|
+| `↓` `↑` or `J` `K` | Move in the list |
+| `Home` `End` or `G` `Shift+G` | Go to the first or the last |
+| `Tab` `Shift+Tab`, `←` `→`, `1`–`5` | Change pane |
+| `Return` or `O` | Open in the browser, or unfold a group |
+| `Space` | Mark read or unread |
+| `A` | Mark the whole pane read |
+| `/` | Search everything |
+| `F` | Choose topics, words and ecosystems |
+| `R` | Fetch what is new |
+| `?` | Show or hide the shortcuts |
+| `Q` | Quit |
+
+With the mouse, a click opens a row and a right click marks it read or unread.
+
+## Sources
+
+| Pane | Source | Asked | Terms |
+|---|---|---|---|
+| Headlines | [The Hacker News](https://thehackernews.com), [Krebs on Security](https://krebsonsecurity.com), [Dark Reading](https://www.darkreading.com), [The Record](https://therecord.media), [Security Affairs](https://securityaffairs.com) | every 30 minutes | Their public RSS feeds. SecOps shows the headline and opens the article on the site. |
+| Headlines | [oss-security](https://seclists.org/oss-sec/) | every 30 minutes | The list's RSS feed at seclists.org. |
+| Advisories | [GitHub Advisory Database](https://github.com/advisories) | hourly, per ecosystem turned on | CC BY 4.0. Each row opens its record there. |
+| Exploited | [CISA Known Exploited Vulnerabilities](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | hourly | CC0. SecOps is not endorsed by CISA. |
+| Intel | [SANS Internet Storm Center](https://isc.sans.edu) | every 30 to 60 minutes | CC BY-NC-SA 4.0. |
+| Intel | [Feodo Tracker](https://feodotracker.abuse.ch) by abuse.ch | hourly | CC0. |
+| CTFs | [CTFtime](https://ctftime.org) | every 3 hours | Its API. Each row opens the event there. |
+
+The data belongs to these sources, and SecOps is affiliated with none of them.
+No account or key is needed. Each copy of SecOps asks the sources itself, from
+your machine: there is no SecOps server, and nothing about you is sent beyond
+the request. Requests say they come from SecOps and link here.
+
+A source is never asked more often than its interval, is asked only whether
+anything changed when it supports that, and is left alone for a while when it
+says to slow down. A source that could not be read is named at the bottom of the
+window.
+
+## Run
+
+```sh
+secops             # the briefing
+secops --offline   # what is stored, fetching nothing
+```
+
+The database is `~/.local/share/secops/secops.db`. Nothing else is written, and
+nothing is sent anywhere but the requests to the sources above.
+
+## Install
+
+**Any Linux desktop**: download `SecOps-<version>-x86_64.AppImage` from the
+[releases](https://github.com/umibear/secops/releases), make it executable and
+run it. It carries its own Qt and needs nothing installed, on a distribution
+from 2022 or later (glibc 2.35: Ubuntu 22.04, Debian 12, Fedora 36).
+
+```sh
+chmod +x SecOps-*.AppImage
+./SecOps-*.AppImage
+```
+
+**Arch and Omarchy**: build from source as below; `cmake --install` puts it in
+the app launcher.
+
+## On Omarchy and elsewhere
+
+On Omarchy, SecOps follows the theme, the language and the window rounding, all
+live. On any other desktop it follows what that desktop says instead: light or
+dark and the accent color from the settings portal (GNOME, KDE and the rest
+answer it), and the system's language and formats. With neither, it is dark
+with a yellow accent, in English.
+
+## Build
+
+SecOps is C++ and Qt Quick, built with CMake. It needs Qt 6.5 or later (base,
+declarative, SVG, Wayland), `cmake`, `make` and a C++ compiler.
+
+```sh
+bin/build                                  # build/secops
+bin/test                                   # the tests, offscreen and offline
+cmake --install build --prefix ~/.local    # into the app launcher
+bin/appimage                               # dist/SecOps-<version>-x86_64.AppImage
+```
+
+An AppImage runs where glibc is at least as new as where it was built, so the
+released one is built on Ubuntu 22.04 by the release workflow, which also
+starts it on Debian and Fedora before publishing.
+
+## Tested on
+
+- Omarchy, where it is developed.
+- Debian 12 and Fedora: every release's AppImage is started there before it is
+  published.
+
+It has not yet been run in a GNOME or KDE session. If you do, an issue saying
+what worked and what did not is welcome.
+
+## Contributing
+
+Bugs and ideas go to the [issues](https://github.com/umibear/secops/issues).
+A security problem goes through [a private report](SECURITY.md) instead.
+A pull request is one change with `bin/test` passing; `CLAUDE.md` has the rules
+the code is held to.
+
+## License
+
+MIT, in `LICENSE`. The AppImage also carries Qt under the LGPL and the other
+libraries it runs on; `packaging/THIRD-PARTY.md` lists them.

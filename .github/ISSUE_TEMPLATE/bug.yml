@@ -1,0 +1,28 @@
+name: Bug
+description: Something SecOps does wrong
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happens
+      description: What you see, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: How to see it
+      description: The steps from starting SecOps to the problem.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Version
+      description: What `secops --version` prints, and whether it is the AppImage or built from source.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Desktop
+      description: Distribution and desktop, for example "Fedora 45, GNOME on Wayland".
+    validations:
+      required: true

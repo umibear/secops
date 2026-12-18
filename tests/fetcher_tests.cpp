@@ -1,0 +1,248 @@
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QtTest>
+
+#include "fakes.h"
+#include "fetcher.h"
+
+class FetcherTests : public QObject {
+    Q_OBJECT
+
+private slots:
+    void fetchesEverySourceIntoTheStore() {
+        QTemporaryDir dir;
+        Store store(dir.filePath("secops.db"));
+        FakeTransport network;
+        network.serveFixtures();
+        qint64 now = fixtureMorning();
+        Fetcher fetcher(&store, &network, [&] { return now; });
+        fetcher.setEcosystems({"npm"});
+        QSignalSpy saved(&fetcher, &Fetcher::saved);
+
+        fetcher.fetchDue();
+        // Five feeds, the list, one ecosystem, KEV, CTFs and three intel sources.
+        QCOMPARE(network.requests.size(), 12);
+        QCOMPARE(saved.size(), 12);
+        QVERIFY(!fetcher.busy());
+        QCOMPARE(fetcher.problems(), QStringList());
+
+        QCOMPARE(store.items("news").size(), 20);
+        QCOMPARE(store.items("oss").size(), 15);
+        QCOMPARE(store.items("advisory").size(), 5);
+        QCOMPARE(store.items("kev").size(), 8);
+        QCOMPARE(store.items("ctf").size(), 4);
+        QCOMPARE(store.value("intel:infocon"), QString("green"));
+        QCOMPARE(store.value("intel:c2"), QString("1"));
+        QCOMPARE(QJsonDocument::fromJson(store.value("intel:ports").toUtf8()).array().size(), 6);
+        // The ranks asked for are the last whole day's.
+        QCOMPARE(store.value("intel:portsDate"), QString("2026-12-17"));
+        QCOMPARE(network.asked("isc.sans.edu/api/topports/records/6/2026-12-17"), 1);
+        QCOMPARE(network.header("api.github.com", "Accept"), QByteArray("application/vnd.github+json"));
+    }
+
+    void asksASourceOnlyWhenItsTurnComes() {
+        QTemporaryDir dir;
+        Store store(dir.filePath("secops.db"));
+        FakeTransport network;
+        network.serveFixtures();
+        qint64 now = fixtureMorning();
+        Fetcher fetcher(&store, &network, [&] { return now; });
+        fetcher.setEcosystems({"npm"});
+
+        fetcher.fetchDue();
+        network.requests.clear();
+        fetcher.fetchDue();
+        QCOMPARE(network.requests.size(), 0);
+        QCOMPARE(fetcher.nextDueIn(), 30 * 60);
+
+        // Half an hour on, the feeds, the list and infocon are due again.
+        now += 30 * 60;
+        QCOMPARE(fetcher.nextDueIn(), 0);
+        fetcher.fetchDue();
+        QCOMPARE(network.requests.size(), 7);
+        QCOMPARE(network.asked("www.cisa.gov"), 0);
+
+        // The store remembers across a restart.
+        network.requests.clear();
+        Fetcher again(&store, &network, [&] { return now; });
+        again.setEcosystems({"npm"});
+        again.fetchDue();
+        QCOMPARE(network.requests.size(), 0);
+    }
+
+    void aRefreshAskedForWaitsAMinute() {
+        QTemporaryDir dir;
+        Store store(dir.filePath("secops.db"));
+        FakeTransport network;
+        network.serveFixtures();
+        qint64 now = fixtureMorning();
+        Fetcher fetcher(&store, &network, [&] { return now; });
+        fetcher.setEcosystems({});
+
+        fetcher.fetchDue();
+        QCOMPARE(network.requests.size(), 11);
+        network.requests.clear();
+        now += 30;
+        fetcher.fetchDue(true);
+        QCOMPARE(network.requests.size(), 0);
+        now += 30;
+        fetcher.fetchDue(true);
+        QCOMPARE(network.requests.size(), 11);
+    }
+
+    void asksOnlyForTheEcosystemsChosen() {
+        QTemporaryDir dir;
+        Store store(dir.filePath("secops.db"));
+        FakeTransport network;
+        network.serveFixtures();
+        qint64 now = fixtureMorning();
+        Fetcher fetcher(&store, &network, [&] { return now; });
+
+        fetcher.setEcosystems({"npm", "composer"});
+        fetcher.fetchDue();
+        QCOMPARE(network.asked("api.github.com/advisories"), 2);
+        QCOMPARE(network.asked("api.github.com/advisories?ecosystem=composer&per_page=50"), 1);
+
+        // One turned on later is asked at once, and the others are not asked again.
+        network.requests.clear();
+        fetcher.setEcosystems({"npm", "composer", "pip"});
+        fetcher.fetchDue();
+        QCOMPARE(network.requests.size(), 1);
+        QCOMPARE(network.asked("api.github.com/advisories?ecosystem=pip"), 1);
+    }
+
+    void asksWhetherAnythingIsNew() {
+        QTemporaryDir dir;
+        Store store(dir.filePath("secops.db"));
+        FakeTransport network;
+        network.serveFixtures();
+        qint64 now = fixtureMorning();
+        Fetcher fetcher(&store, &network, [&] { return now; });
+        fetcher.setEcosystems({});
+        QSignalSpy saved(&fetcher, &Fetcher::saved);
+
+        fetcher.fetchDue();
+        QCOMPARE(network.header("www.cisa.gov", "If-None-Match"), QByteArray());
+        saved.clear();
+
+        now += 3600;
+        network.answer("www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json", {}, 304);
+        fetcher.fetchDue();
+        QCOMPARE(network.header("www.cisa.gov", "If-None-Match"), QByteArray("\"kev-1\""));
+        // Nothing new is not a problem, saves nothing, and loses nothing.
+        QCOMPARE(fetcher.problems(), QStringList());
+        QCOMPARE(store.items("kev").size(), 8);
+        for (const auto &signal : saved)
+            QVERIFY(signal.first().toString() != "kev");
+        // An address that moves with the clock is always asked in full.
+        QCOMPARE(network.header("ctftime.org", "If-None-Match"), QByteArray());
+    }
+
+    void saysWhichSourceCouldNotBeRead() {
+        QTemporaryDir dir;
+        Store store(dir.filePath("secops.db"));
+        FakeTransport network;
+        network.serveFixtures();
+        network.answer("krebsonsecurity.com/feed/", "<html><body>Checking your browser</body></html>", 200, "\"page\"");
+        network.answer("therecord.media/feed", "gone", 500);
+        network.answer("feodotracker.abuse.ch/downloads/ipblocklist.json", {}, 0);
+        qint64 now = fixtureMorning();
+        Fetcher fetcher(&store, &network, [&] { return now; });
+        fetcher.setEcosystems({});
+        QSignalSpy problems(&fetcher, &Fetcher::problemsChanged);
+
+        fetcher.fetchDue();
+        QCOMPARE(fetcher.problems(),
+                 (QStringList{"Feodo Tracker: no answer ()", "Krebs on Security: the answer was not what it sends",
+                              "The Record: answered with HTTP 500"}));
+        QCOMPARE(problems.size(), 3);
+        // The other feeds were read all the same.
+        QCOMPARE(store.items("news").size(), 12);
+
+        // A page that was not the feed leaves no validator behind, and a
+        // source that answers again is no longer a problem. The Record is
+        // asked again and fails again; Feodo Tracker's turn has not come.
+        now += 30 * 60;
+        network.answer("krebsonsecurity.com/feed/", fixture("krebs.xml"));
+        fetcher.fetchDue();
+        QCOMPARE(network.header("krebsonsecurity.com", "If-None-Match"), QByteArray());
+        QCOMPARE(fetcher.problems(),
+                 (QStringList{"Feodo Tracker: no answer ()", "The Record: answered with HTTP 500"}));
+        QCOMPARE(store.items("news").size(), 16);
+    }
+
+    void staysAwayFromASourceThatSaidToSlowDown() {
+        QTemporaryDir dir;
+        Store store(dir.filePath("secops.db"));
+        FakeTransport network;
+        network.serveFixtures();
+        network.answer("api.github.com/advisories", "{\"message\": \"API rate limit exceeded\"}", 403);
+        network.answer("api.github.com/advisories?ecosystem=npm", "{\"message\": \"API rate limit exceeded\"}", 403);
+        qint64 now = fixtureMorning();
+        Fetcher fetcher(&store, &network, [&] { return now; });
+        fetcher.setEcosystems({"npm"});
+
+        fetcher.fetchDue();
+        QCOMPARE(fetcher.problems(), QStringList{"GitHub Advisories (npm): asked us to slow down"});
+
+        // Asking for a refresh does not go back before the hour is up.
+        now += 59 * 60;
+        network.requests.clear();
+        fetcher.fetchDue(true);
+        QCOMPARE(network.asked("api.github.com"), 0);
+        now += 60;
+        fetcher.fetchDue(true);
+        QCOMPARE(network.asked("api.github.com"), 1);
+    }
+
+    void aDateAheadOfTheClockIsBroughtBack() {
+        QTemporaryDir dir;
+        Store store(dir.filePath("secops.db"));
+        FakeTransport network;
+        network.answer("feeds.feedburner.com/TheHackersNews",
+                       "<rss><channel><item><title>From the future</title><link>https://example.com/f</link>"
+                       "<pubDate>Fri, 01 Jan 2100 00:00:00 GMT</pubDate></item></channel></rss>");
+        qint64 now = fixtureMorning();
+        Fetcher fetcher(&store, &network, [&] { return now; });
+        fetcher.fetchDue();
+        QCOMPARE(store.items("news").size(), 1);
+        QCOMPARE(store.items("news").first().time, now);
+    }
+
+    void forgetsTheCtfsThatAreGone() {
+        QTemporaryDir dir;
+        Store store(dir.filePath("secops.db"));
+        FakeTransport network;
+        network.serveFixtures();
+        qint64 now = fixtureMorning();
+        Fetcher fetcher(&store, &network, [&] { return now; });
+        fetcher.setEcosystems({});
+        fetcher.fetchDue();
+        QCOMPARE(store.items("ctf").size(), 4);
+
+        // The events asked for reach ten days back, to keep the ones under way.
+        QCOMPARE(network.asked(QString("ctftime.org/api/v1/events/?limit=40&start=%1&finish=%2")
+                                   .arg(now - 10 * 86400).arg(now + 14 * 86400)),
+                 1);
+
+        now += 3 * 3600;
+        network.answer("ctftime.org/api/v1/events/", "[]");
+        fetcher.fetchDue();
+        QCOMPARE(store.items("ctf").size(), 0);
+
+        // An error page forgets nothing.
+        Item event;
+        event.id = "ctf:1";
+        event.kind = "ctf";
+        store.save({event});
+        now += 3 * 3600;
+        network.answer("ctftime.org/api/v1/events/", "<html>down</html>");
+        fetcher.fetchDue();
+        QCOMPARE(store.items("ctf").size(), 1);
+    }
+};
+
+QTEST_MAIN(FetcherTests)
+#include "fetcher_tests.moc"

@@ -1,0 +1,13 @@
+# Fixtures
+
+Answers the tests feed to the parsers, in the shape each source sends.
+
+| File | What it is |
+|---|---|
+| `thn.xml`, `krebs.xml`, `dr.xml`, `rec.xml`, `sa.xml` | Each site's RSS dialect, written for the tests. Every item is made up. |
+| `oss.xml` | The oss-security feed from seclists.org: the subjects of public posts, with bodies and posters removed. |
+| `advisories-npm.json` | [GitHub Advisory Database](https://github.com/advisories) records, CC BY 4.0, trimmed to the fields read. |
+| `kev.json` | Entries of CISA's Known Exploited Vulnerabilities catalog, CC0. |
+| `feodo.json` | Entries of abuse.ch's Feodo Tracker blocklist, CC0. |
+| `infocon.json`, `ports.json` | SANS Internet Storm Center API answers, CC BY-NC-SA 4.0. |
+| `ctf.json` | CTFtime API events, with descriptions removed. |
