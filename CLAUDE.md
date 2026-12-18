@@ -145,6 +145,11 @@ Everything shown comes from the network, so all of it is handled as untrusted in
 - `bin/test` green, with no compiler or QML warnings.
 - `bin/sanitize` green after any change to C++: the same tests, in a build that
   stops at a misuse of memory. CI runs both.
+- `bin/fuzz` after any change to a parser: a minute of libFuzzer through every
+  one of them, more with `bin/fuzz 600`. What a parser promises of the items
+  it keeps is checked in `fuzz/parse_fuzz.cpp`, and a new promise is added
+  there. An input it finds becomes a test in `tests/parse_tests.cpp` in the
+  commit that fixes it.
 - `/usr/lib/qt6/bin/qmllint --unqualified disable src/*.qml` after any QML change.
 - Look at the window after any change to it, on the current theme, on a light one
   (`--theme catppuccin-latte`), and with an empty `HOME` for the fallback palette.

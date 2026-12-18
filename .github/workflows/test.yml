@@ -21,6 +21,9 @@ jobs:
           # The same tests in a build that stops at any misuse of memory.
           - name: Test under the sanitizers
             run: bin/sanitize
+          # Two minutes of whatever a feed might send, through every parser.
+          - name: Fuzz the parsers
+            run: bin/fuzz 120
     # The app ships as an Arch package built against Arch's Qt, so it's tested there.
     container: archlinux:latest
     defaults:
@@ -33,8 +36,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install the build and test dependencies
-        # SecOps has no recipe in omarchy-pkgs to read these from, so the list lives here; a new dependency is added in the commit that needs it. The container has no fonts, and the window test lays out text, hence the font.
-        run: pacman -S --noconfirm --needed base-devel cmake dbus hicolor-icon-theme qt6-base qt6-declarative qt6-svg qt6-wayland xdg-desktop-portal ttf-dejavu
+        # SecOps has no recipe in omarchy-pkgs to read these from, so the list lives here; a new dependency is added in the commit that needs it. The container has no fonts, and the window test lays out text, hence the font. Clang, compiler-rt and llvm are the fuzzer's.
+        run: pacman -S --noconfirm --needed base-devel clang cmake compiler-rt dbus hicolor-icon-theme llvm qt6-base qt6-declarative qt6-svg qt6-wayland xdg-desktop-portal ttf-dejavu
 
       - name: Set up a user and a locale like a desktop's
         # Root can read any file, so tests about unreadable ones need an ordinary user, with a second group for tests that change a file's group; and the container generates no locale.

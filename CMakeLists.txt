@@ -31,7 +31,17 @@ option(SECOPS_HARDENING "Build with stack, container and linker hardening" ON)
 # the test that made it. Not for a build anyone runs; it takes the place of
 # the hardening, which the sanitizers do not go with.
 option(SECOPS_SANITIZE "Build with the address and undefined-behavior sanitizers" OFF)
-if(SECOPS_SANITIZE)
+# For bin/fuzz: the same sanitizers, and libFuzzer's view of which code an
+# input reached. Clang only.
+option(SECOPS_FUZZ "Build the parsers' fuzzer, with Clang" OFF)
+if(SECOPS_FUZZ)
+  if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    message(FATAL_ERROR "SECOPS_FUZZ needs Clang for libFuzzer: configure with CXX=clang++, as bin/fuzz does")
+  endif()
+  target_compile_options(secops_core PUBLIC
+    -fsanitize=fuzzer-no-link,address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
+  target_link_options(secops_core PUBLIC -fsanitize=address,undefined)
+elseif(SECOPS_SANITIZE)
   target_compile_options(secops_core PUBLIC -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
   target_link_options(secops_core PUBLIC -fsanitize=address,undefined)
 elseif(SECOPS_HARDENING)
@@ -68,6 +78,12 @@ foreach(test secops_tests store_tests parse_tests fetcher_tests rowmodel_tests b
   add_test(NAME ${test} COMMAND ${test})
   set_tests_properties(${test} PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
 endforeach()
+
+if(SECOPS_FUZZ)
+  add_executable(parse_fuzz fuzz/parse_fuzz.cpp)
+  target_link_libraries(parse_fuzz PRIVATE secops_core)
+  target_link_options(parse_fuzz PRIVATE -fsanitize=fuzzer)
+endif()
 
 # `cmake --install build --prefix ~/.local` puts the app in the launcher
 # before it is packaged; a package installs the same files under /usr.

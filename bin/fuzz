@@ -1,0 +1,24 @@
+#!/bin/bash
+set -euo pipefail
+
+# Fuzzes the parsers: builds fuzz/parse_fuzz.cpp with Clang, libFuzzer and the
+# sanitizers into build/fuzz, and feeds the parsers variations on the fixtures
+# for a minute, or for as many seconds as the first argument says. It stops at
+# the first input that crashes a parser, hangs it, or gets something past it
+# that the app counts on never being kept, and leaves that input in build/fuzz
+# as crash-* or timeout-* for `build/fuzz/parse_fuzz <file>` to run again.
+#
+# What it learns is kept in build/fuzz/corpus, so a second run starts where
+# the first left off.
+root="$(cd "$(dirname "$0")/.." && pwd)"
+seconds="${1:-60}"
+
+command -v clang++ >/dev/null || { echo "bin/fuzz needs clang++, with compiler-rt for libFuzzer" >&2; exit 1; }
+CXX=clang++ cmake -S "$root" -B "$root/build/fuzz" -DSECOPS_FUZZ=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo >/dev/null
+cmake --build "$root/build/fuzz" --target parse_fuzz -j"$(nproc)"
+
+mkdir -p "$root/build/fuzz/corpus"
+# The fixtures are read as seeds and never written to. No input is longer
+# than 64 KiB: the parsers' loops are all reached well below that.
+"$root/build/fuzz/parse_fuzz" -max_total_time="$seconds" -max_len=65536 -timeout=10 -verbosity=0 -print_final_stats=1 \
+  -artifact_prefix="$root/build/fuzz/" "$root/build/fuzz/corpus" "$root/tests/fixtures"
