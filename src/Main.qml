@@ -697,138 +697,12 @@ ApplicationWindow {
 
     // The filters, for the keyboard: the same switches the chips are, and
     // the one place a word is added.
-    Dialog {
+    FiltersDialog {
         id: filters
         objectName: "filters"
-        anchors.centerIn: Overlay.overlay
-        modal: true
-        title: qsTr("Filters")
-        Material.roundedScale: theme.radius
-        // Material dims a dark window with white; dim with the theme's own.
-        Overlay.modal: Rectangle { color: Qt.alpha(theme.background, 0.75) }
-        // Material's own dialog background leaves the content area see-through
-        // with a custom window color; draw one.
-        background: Rectangle {
-            color: theme.background
-            border.color: theme.colors.selection
-            radius: theme.radius
-        }
-        standardButtons: Dialog.Close
-        onOpened: { wordField.text = ""; wordField.forceActiveFocus() }
+        rightToLeft: win.rightToLeft
+        room: win.height
         onClosed: root.forceActiveFocus()
-
-        // In a low window the filters scroll rather than run off its edge.
-        Flickable {
-            id: filterScroll
-            implicitWidth: 520
-            implicitHeight: Math.min(filterColumn.implicitHeight, win.height - 170)
-            contentHeight: filterColumn.implicitHeight
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ScrollBar { policy: filterScroll.contentHeight > filterScroll.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
-
-            ColumnLayout {
-                id: filterColumn
-                width: filterScroll.width - (filterScroll.contentHeight > filterScroll.height ? 14 : 0)
-                spacing: 12
-                // A dialog does not inherit the window's mirroring.
-                LayoutMirroring.enabled: win.rightToLeft
-                LayoutMirroring.childrenInherit: true
-
-                Label { text: qsTr("Headlines on these topics"); color: theme.colors.muted; font.pixelSize: Math.round(11 * theme.textScale) }
-                Flow {
-                    Layout.fillWidth: true
-                    spacing: 4
-
-                    Repeater {
-                        model: backend.topicNames
-                        delegate: CheckBox {
-                            required property string modelData
-                            text: modelData
-                            checked: backend.topics.indexOf(modelData) >= 0
-                            onClicked: backend.toggleTopic(modelData)
-                        }
-                    }
-                }
-
-                Label {
-                    Layout.fillWidth: true
-                    text: qsTr("Your watchlist: its headlines always show, and every pane marks what names it")
-                    color: theme.colors.muted
-                    font.pixelSize: Math.round(11 * theme.textScale)
-                    wrapMode: Text.Wrap
-                }
-                Flow {
-                    Layout.fillWidth: true
-                    visible: backend.words.length > 0
-                    spacing: 6
-
-                    Repeater {
-                        model: backend.words
-                        delegate: Chip {
-                            required property string modelData
-                            label: modelData + " ×"
-                            on: true
-                            flag: false
-                            tint: theme.colors.cyan
-                            onClicked: backend.removeWord(modelData)
-                        }
-                    }
-                }
-                TextField {
-                    id: wordField
-                    objectName: "word"
-                    Layout.fillWidth: true
-                    placeholderText: qsTr("Add a vendor, product or word, such as fortinet")
-                    Material.roundedScale: theme.radius
-                    onAccepted: if (text.trim() !== "" && backend.addWord(text)) text = ""
-                }
-
-                Label { text: qsTr("Advisories for these ecosystems"); color: theme.colors.muted; font.pixelSize: Math.round(11 * theme.textScale) }
-                Flow {
-                    Layout.fillWidth: true
-                    spacing: 4
-
-                    Repeater {
-                        model: backend.ecosystemList.filter(entry => !entry.vendor)
-                        delegate: CheckBox {
-                            required property var modelData
-                            text: modelData.label
-                            checked: backend.ecosystems.indexOf(modelData.eco) >= 0
-                            onClicked: backend.toggleEcosystem(modelData.eco)
-                        }
-                    }
-                }
-                Label { text: qsTr("And these vendors' own"); color: theme.colors.muted; font.pixelSize: Math.round(11 * theme.textScale) }
-                Flow {
-                    Layout.fillWidth: true
-                    spacing: 4
-
-                    Repeater {
-                        model: backend.ecosystemList.filter(entry => entry.vendor)
-                        delegate: CheckBox {
-                            required property var modelData
-                            text: modelData.label
-                            checked: backend.ecosystems.indexOf(modelData.eco) >= 0
-                            onClicked: backend.toggleEcosystem(modelData.eco)
-                        }
-                    }
-                }
-                CheckBox {
-                    text: qsTr("Medium and low severity too")
-                    checked: backend.allSeverities
-                    onClicked: backend.toggleAllSeverities()
-                }
-
-                Label { text: qsTr("While the window is not in front"); color: theme.colors.muted; font.pixelSize: Math.round(11 * theme.textScale) }
-                CheckBox {
-                    objectName: "notify"
-                    text: qsTr("Notify of new exploited CVEs and the watchlist")
-                    checked: backend.notify
-                    onClicked: backend.toggleNotify()
-                }
-                    }
-        }
     }
 
     SourcesDialog {
@@ -839,59 +713,11 @@ ApplicationWindow {
         onClosed: root.forceActiveFocus()
     }
 
-    // What a right click on a row offers: everything the keys do to a row.
-    Menu {
+    RowMenu {
         id: rowMenu
         objectName: "rowMenu"
-        property string pane
-        property int index: -1
-        property var row: ({})
-        property string cve
-        padding: 4
-        // As wide as its longest line, which names a CVE.
-        width: Math.max(openLine.implicitWidth, detailLine.shown ? detailLine.implicitWidth : 0,
-                        linkLine.implicitWidth, readLine.implicitWidth) + leftPadding + rightPadding
-        // Material's own leaves a custom window color see-through.
-        background: Rectangle {
-            color: theme.background
-            border.color: theme.colors.selection
-            radius: theme.radius
-        }
+        onCopyAsked: what => win.copy(what, pane, index)
         onClosed: root.forceActiveFocus()
-
-        MenuRow {
-            id: openLine
-            objectName: "menuOpen"
-            text: qsTr("Open in the browser")
-            onTriggered: backend.openInBrowser(rowMenu.pane, rowMenu.index)
-        }
-        MenuRow {
-            id: detailLine
-            objectName: "menuDetail"
-            text: qsTr("Show everything about %1").arg(rowMenu.cve)
-            shown: rowMenu.cve !== ""
-            onTriggered: backend.showDetail(rowMenu.pane, rowMenu.index)
-        }
-        MenuRow {
-            id: linkLine
-            objectName: "menuLink"
-            text: qsTr("Copy the link")
-            onTriggered: win.copy("link", rowMenu.pane, rowMenu.index)
-        }
-        MenuRow {
-            objectName: "menuCve"
-            text: qsTr("Copy %1").arg(rowMenu.cve)
-            shown: rowMenu.cve !== ""
-            onTriggered: win.copy("cve", rowMenu.pane, rowMenu.index)
-        }
-        MenuRow {
-            id: readLine
-            objectName: "menuRead"
-            text: rowMenu.row.read ? qsTr("Mark unread") : qsTr("Mark read")
-            // A CTF is not something one has read or not.
-            shown: (rowMenu.row.ids || []).length > 0
-            onTriggered: backend.toggleRead(rowMenu.pane, rowMenu.index)
-        }
     }
 
     CveDetail {
@@ -911,60 +737,9 @@ ApplicationWindow {
         }
     }
 
-    Popup {
+    HelpPopup {
         id: help
         objectName: "help"
-        anchors.centerIn: Overlay.overlay
-        modal: true
-        focus: true
-        padding: 24
-        Overlay.modal: Rectangle { color: Qt.alpha(theme.background, 0.75) }
-        background: Rectangle {
-            color: theme.background
-            border.color: theme.colors.selection
-            radius: theme.radius
-        }
-
-        ColumnLayout {
-            spacing: 8
-            // A popup is not an Item and doesn't inherit the window's
-            // mirroring, so its content opts in.
-            LayoutMirroring.enabled: win.rightToLeft
-            LayoutMirroring.childrenInherit: true
-
-            Repeater {
-                model: [
-                    { keys: "↓ ↑  J K", action: qsTr("Move in the list") },
-                    { keys: "Home End  G ⇧G", action: qsTr("Go to the first or the last") },
-                    { keys: "Tab  ← →  1–5", action: qsTr("Change pane") },
-                    { keys: "Return", action: qsTr("Open, unfold a group, or show an exploited CVE") },
-                    { keys: "O", action: qsTr("Open in the browser") },
-                    { keys: "D", action: qsTr("Show everything about the row's CVE") },
-                    { keys: "C  ⇧C", action: qsTr("Copy the link, or the CVE's id") },
-                    { keys: "Space", action: qsTr("Mark read or unread") },
-                    { keys: "A", action: qsTr("Mark the whole pane read") },
-                    { keys: "⇧A", action: qsTr("Mark every pane read") },
-                    { keys: "U", action: qsTr("Show only what is unread, or everything") },
-                    { keys: "/", action: qsTr("Search everything") },
-                    { keys: "F", action: qsTr("Choose topics, your watchlist, ecosystems and vendors") },
-                    { keys: "S", action: qsTr("Choose the sites, and add feeds of your own") },
-                    { keys: "R", action: qsTr("Fetch what is new") },
-                    { keys: "?", action: qsTr("Show or hide the shortcuts") },
-                    { keys: "Q", action: qsTr("Quit") }
-                ]
-                delegate: RowLayout {
-                    required property var modelData
-                    spacing: 24
-
-                    Label {
-                        Layout.preferredWidth: Math.round(150 * theme.textScale)
-                        text: modelData.keys
-                        color: theme.accent
-                        font.bold: true
-                    }
-                    Label { text: modelData.action }
-                }
-            }
-        }
+        rightToLeft: win.rightToLeft
     }
 }
