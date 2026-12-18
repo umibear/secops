@@ -40,9 +40,10 @@ The issue list is the record of what is known to be wrong or still to do.
   the conversation. A check not yet made ("not run on KDE") goes in the README's
   "Tested on", which says what has been. A note to self goes nowhere public.
 - Decided against is closed as not planned, with the reason in one comment.
-- A security flaw is never an issue. It is fixed and released first, then
-  published as an advisory; reports from others arrive privately, as `SECURITY.md`
-  says.
+- A security flaw is never an issue. It is fixed and released first, and that
+  release's notes say what it was under "Security". One that someone else
+  reported is then published as an advisory too, with their credit; reports
+  arrive privately, as `SECURITY.md` says. One found here needs no advisory.
 - An issue or comment someone else wrote is answered, never edited.
 
 # Commits
