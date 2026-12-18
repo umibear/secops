@@ -570,6 +570,21 @@ private slots:
         QTest::keyClick(window, Qt::Key_A, Qt::ShiftModifier);
         QCOMPARE(backend.unreadNews() + backend.unreadVulns() + backend.unreadKev(), 0);
 
+        // The keys along the bottom are clicked as well as pressed.
+        backend.toggleRead("kev", 0);
+        QCOMPARE(backend.unreadKev(), 1);
+        QTest::keyClick(window, Qt::Key_3);
+        auto *readKey = item(root, "key-read");
+        QVERIFY(readKey && readKey->isVisible());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, readKey->mapToScene(QPointF(4, 4)).toPoint());
+        QCOMPARE(backend.unreadKev(), 0);
+        auto *filtersKey = item(root, "key-filters");
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, filtersKey->mapToScene(QPointF(4, 4)).toPoint());
+        auto *filterDialog = window->findChild<QObject *>("filters");
+        QTRY_VERIFY(filterDialog->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!filterDialog->property("visible").toBool());
+
         auto *help = window->findChild<QObject *>("help");
         QTest::keyClick(window, '?');
         QTRY_VERIFY(help->property("opened").toBool());

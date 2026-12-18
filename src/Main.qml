@@ -518,6 +518,21 @@ ApplicationWindow {
                 color: theme.colors.red
                 elide: Text.ElideRight
             }
+
+            KeyBar {
+                objectName: "keys"
+                Layout.fillWidth: true
+                entries: [
+                    { name: "help", keys: "?", label: qsTr("shortcuts"), run: function() { help.open() } },
+                    { name: "filters", keys: "F", label: qsTr("filters"), run: function() { filters.open() } },
+                    { name: "refresh", keys: "R", label: backend.busy ? qsTr("fetching…") : qsTr("fetch"),
+                      run: function() { backend.refresh() } },
+                    { name: "read", keys: "A", label: qsTr("mark pane read"),
+                      run: function() { backend.markAllRead(win.pane) } },
+                    { name: "readAll", keys: "⇧A", label: qsTr("mark all read"),
+                      run: function() { backend.markEverythingRead() } }
+                ]
+            }
         }
     }
 

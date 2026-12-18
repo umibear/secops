@@ -47,6 +47,7 @@ shows every pane at once; a narrow one shows one pane with tabs.
 | `Q` | Quit |
 
 With the mouse, a click opens a row and a right click marks it read or unread.
+The main keys stand along the bottom of the window, to press or to click.
 
 ## Sources
 

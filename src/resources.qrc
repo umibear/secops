@@ -13,6 +13,7 @@
         <file>CtfRow.qml</file>
         <file>Badge.qml</file>
         <file>Chip.qml</file>
+        <file>KeyBar.qml</file>
         <file>CveDetail.qml</file>
         <file>Stat.qml</file>
         <file>PlainLabel.qml</file>

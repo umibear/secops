@@ -104,9 +104,13 @@
     "other": "and %Ln more"
   },
   "asking FIRST…": "asking FIRST…",
+  "fetch": "fetch",
   "fetching…": "fetching…",
+  "filters": "filters",
   "fixed in %1": "fixed in %1",
   "in %1": "in %1",
+  "mark all read": "mark all read",
+  "mark pane read": "mark pane read",
   "medium+low": "medium+low",
   "most attacked ports on %1": "most attacked ports on %1",
   "no CTFs in the next two weeks": "no CTFs in the next two weeks",
@@ -123,6 +127,7 @@
   "onsite": "onsite",
   "patch by %1": "patch by %1",
   "pick an ecosystem above": "pick an ecosystem above",
+  "shortcuts": "shortcuts",
   "the answer was too large": "the answer was too large",
   "updating…": "updating…"
 }
