@@ -145,6 +145,14 @@ chmod +x SecOps-*.AppImage
 ./SecOps-*.AppImage --install     # add it to the app launcher, with its icon
 ```
 
+Each release carries a `SHA256SUMS` file and a build attestation, to check a
+download against before running it:
+
+```sh
+sha256sum --check SHA256SUMS                                    # the file arrived whole
+gh attestation verify SecOps-*.AppImage --repo umibear/secops   # and was built here, from this source
+```
+
 `--install` writes a launcher entry and the background timer's units under
 `~/.local/share`, all running the file where it is, so run it again after
 moving the file or downloading a newer one: the window's notice of a newer

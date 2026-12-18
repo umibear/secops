@@ -156,7 +156,8 @@ Everything shown comes from the network, so all of it is handled as untrusted in
 - A change to the build, the dependencies or anything loaded at run time (a Qt
   module, a plugin, a QML import) is tried as an AppImage before it is called
   done: `gh workflow run release.yml` builds one, starts it on Debian and Fedora
-  and publishes nothing.
+  and publishes nothing. A change to how a release is published is tried with
+  `-f attest=true`, which runs every step of it but the publishing.
 
 # Versioning
 
@@ -167,9 +168,10 @@ Everything shown comes from the network, so all of it is handled as untrusted in
 - A release is the tag `vX.Y.Z` on a bump commit. The AppImage is built from the
   tag, so no tag without a green `bin/test`.
 - Pushing the tag is the release: `.github/workflows/release.yml` builds the
-  AppImage with `bin/appimage` and publishes it. It refuses a tag that is not the
-  version the app reports. The Qt it carries and the packaging tools are pinned
-  there and in `bin/appimage`; moving one is its own commit.
+  AppImage with `bin/appimage` and publishes it with its checksum and a build
+  attestation. It refuses a tag that is not the version the app reports. The Qt
+  it carries and the packaging tools are pinned there and in `bin/appimage`;
+  moving one is its own commit.
 - A workflow names each action by the commit it was read at, with the version
   in a comment beside it, never by a tag that can be moved.
 - The AppImage hands Qt and other libraries on, so it carries their licences:
