@@ -53,7 +53,21 @@ ApplicationWindow {
     property string said
     readonly property bool searching: backend.search !== ""
 
+    // The row under the keyboard is marked only once a key or a click has
+    // chosen one, and until the window has rested: a list that is only being
+    // read shows every row alike, read or not.
+    property bool cursor: false
+    property int restAfter: 60000
+    function wake() {
+        cursor = true
+        rest.restart()
+    }
+    function go(name) {
+        pane = name
+        wake()
+    }
     function step(by) {
+        wake()
         const next = panes[(panes.indexOf(pane) + by + panes.length) % panes.length]
         // Wide, coming into the third column lands on the pane it shows.
         pane = wide && sides.indexOf(pane) < 0 && sides.indexOf(next) >= 0 ? side : next
@@ -63,6 +77,12 @@ ApplicationWindow {
         if (how === "open" && pane === "intel")
             return backend.openSite("intel")
         if (!list || list.count === 0)
+            return
+        // With no cursor showing, a key first shows where it is: nothing is
+        // opened or marked on a row that was not seen to be chosen.
+        const unseen = !cursor
+        wake()
+        if (unseen && how !== "first" && how !== "last")
             return
         if (how === "open")
             backend.activate(pane, list.currentIndex)
@@ -133,17 +153,19 @@ ApplicationWindow {
     Shortcut { sequence: "Shift+C"; enabled: win.keys; onActivated: win.act("cve") }
     // Not a poll: it runs once, to take a message away again.
     Timer { id: quiet; interval: 4000; onTriggered: win.said = "" }
+    // Nor this: once, after the last key or click, to take the cursor away.
+    Timer { id: rest; interval: win.restAfter; onTriggered: win.cursor = false }
     Shortcut { sequences: ["Down", "J"]; enabled: win.keys; onActivated: win.act("down") }
     Shortcut { sequences: ["Up", "K"]; enabled: win.keys; onActivated: win.act("up") }
     Shortcut { sequences: ["Home", "G"]; enabled: win.keys; onActivated: win.act("first") }
     Shortcut { sequences: ["End", "Shift+G"]; enabled: win.keys; onActivated: win.act("last") }
     Shortcut { sequences: ["Tab", "Right", "L"]; enabled: win.keys; onActivated: win.step(1) }
     Shortcut { sequences: ["Shift+Tab", "Left", "H"]; enabled: win.keys; onActivated: win.step(-1) }
-    Shortcut { sequence: "1"; enabled: win.keys; onActivated: win.pane = "news" }
-    Shortcut { sequence: "2"; enabled: win.keys; onActivated: win.pane = "vulns" }
-    Shortcut { sequence: "3"; enabled: win.keys; onActivated: win.pane = "kev" }
-    Shortcut { sequence: "4"; enabled: win.keys; onActivated: win.pane = "intel" }
-    Shortcut { sequence: "5"; enabled: win.keys; onActivated: win.pane = "ctf" }
+    Shortcut { sequence: "1"; enabled: win.keys; onActivated: win.go("news") }
+    Shortcut { sequence: "2"; enabled: win.keys; onActivated: win.go("vulns") }
+    Shortcut { sequence: "3"; enabled: win.keys; onActivated: win.go("kev") }
+    Shortcut { sequence: "4"; enabled: win.keys; onActivated: win.go("intel") }
+    Shortcut { sequence: "5"; enabled: win.keys; onActivated: win.go("ctf") }
     Shortcut { sequence: "A"; enabled: win.keys; onActivated: backend.markAllRead(win.pane) }
     Shortcut { sequence: "Shift+A"; enabled: win.keys; onActivated: backend.markEverythingRead() }
     Shortcut { sequence: "U"; enabled: win.keys; onActivated: backend.toggleUnreadOnly() }
@@ -376,6 +398,8 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             pane: "news"
+                            cursor: win.cursor
+                            onChosen: win.wake()
                             current: newsPane.current
                             model: backend.news
                             delegate: NewsRow { }
@@ -445,6 +469,8 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             pane: "vulns"
+                            cursor: win.cursor
+                            onChosen: win.wake()
                             current: vulnPane.current
                             model: backend.vulns
                             delegate: VulnRow { }
@@ -478,6 +504,8 @@ ApplicationWindow {
                         objectName: "ctfList"
                         anchors.fill: parent
                         pane: "ctf"
+                        cursor: win.cursor
+                        onChosen: win.wake()
                         current: ctfPane.current
                         model: backend.ctf
                         delegate: CtfRow { }
@@ -508,6 +536,8 @@ ApplicationWindow {
                         objectName: "kevList"
                         anchors.fill: parent
                         pane: "kev"
+                        cursor: win.cursor
+                        onChosen: win.wake()
                         current: kevPane.current
                         model: backend.kev
                         delegate: KevRow { }

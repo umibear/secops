@@ -58,6 +58,9 @@ was last told. A narrow one shows one pane with tabs.
 
 With the mouse, a click selects a row, a double click opens it, and a right
 click offers the rest: the details, copying, marking read.
+No row is marked as selected until a key or a click chooses one, and the mark
+goes again after a minute's rest, so a list being read shows plainly what is
+unread. The first key then shows where the selection is, and the next acts.
 The main keys stand along the bottom of the window, to press or to click, and
 a button at the top marks everything read. The
 window opens at the size and on the pane it was closed with, and starting

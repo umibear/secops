@@ -12,7 +12,7 @@ Item {
     // The RowList this row is in, which knows its pane and whether the
     // keyboard is there.
     readonly property var list: ListView.view
-    readonly property bool selected: ListView.isCurrentItem && list && list.current
+    readonly property bool selected: ListView.isCurrentItem && list && list.current && list.cursor
     default property alias content: column.data
 
     width: list ? list.width : 0
@@ -53,6 +53,7 @@ Item {
             frame.list.currentIndex = frame.index
             frame.list.moved()
             frame.list.picked()
+            frame.list.chosen()
             if (mouse.button === Qt.RightButton)
                 frame.list.menuAsked(frame.index, frame.mapToItem(null, mouse.x, mouse.y))
         }

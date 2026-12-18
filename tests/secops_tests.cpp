@@ -528,8 +528,22 @@ private slots:
         QVERIFY(item(root, "status")->property("text").toString().contains("5 KEV added this week · 8 in the catalog"));
         QVERIFY(!item(root, "problems")->isVisible());
 
-        // The keyboard starts in the headlines: move, mark read, open.
+        // No row is marked as chosen until one is: the first key shows where
+        // the keyboard is and does nothing else, and a rest hides it again.
         QCOMPARE(window->property("pane").toString(), QString("news"));
+        QCOMPARE(window->property("cursor").toBool(), false);
+        QTest::keyClick(window, Qt::Key_Space);
+        QCOMPARE(window->property("cursor").toBool(), true);
+        QCOMPARE(backend.news()->get(0).value("read").toBool(), false);
+        window->setProperty("restAfter", 30);
+        QTest::keyClick(window, Qt::Key_Home);
+        QTRY_COMPARE(window->property("cursor").toBool(), false);
+        window->setProperty("restAfter", 60000);
+        QTest::keyClick(window, Qt::Key_Return);
+        QVERIFY(opened.isEmpty());
+        QCOMPARE(window->property("cursor").toBool(), true);
+
+        // The keyboard starts in the headlines: move, mark read, open.
         QTest::keyClick(window, Qt::Key_J);
         QCOMPARE(newsList->property("currentIndex").toInt(), 1);
         QTest::keyClick(window, Qt::Key_K);
@@ -630,7 +644,9 @@ private slots:
         auto *ctfList = item(root, "ctfList");
         const QPoint firstCtf = ctfList->mapToScene(QPointF(40, 5)).toPoint();
         const int before = opened.size();
+        window->setProperty("cursor", false);
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, firstCtf);
+        QCOMPARE(window->property("cursor").toBool(), true);
         QCOMPARE(window->property("pane").toString(), QString("ctf"));
         QCOMPARE(ctfList->property("currentIndex").toInt(), 0);
         QCOMPARE(opened.size(), before);
