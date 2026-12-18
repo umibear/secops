@@ -2,8 +2,9 @@ import QtQuick
 import QtQuick.Layouts
 
 // What every row of a list has: the highlight under the keyboard, the dimming
-// once read, and the mouse. A click opens the row, as Return does; a right
-// click asks what else to do with it.
+// once read, and the mouse. A click puts the keyboard on the row, a double
+// click opens it, as Return does, and a right click asks what else to do
+// with it.
 Item {
     id: frame
     required property var row
@@ -54,7 +55,9 @@ Item {
             frame.list.picked()
             if (mouse.button === Qt.RightButton)
                 frame.list.menuAsked(frame.index, frame.mapToItem(null, mouse.x, mouse.y))
-            else
+        }
+        onDoubleClicked: mouse => {
+            if (mouse.button === Qt.LeftButton)
                 backend.activate(frame.list.pane, frame.index)
         }
     }

@@ -580,12 +580,18 @@ private slots:
         QTest::keyClick(window, Qt::Key_Tab, Qt::ShiftModifier);
         QCOMPARE(window->property("pane").toString(), QString("kev"));
 
-        // A click opens a row and brings the keyboard to its pane; a right
-        // click offers the rest, such as marking it unread again.
+        // A click selects a row and brings the keyboard to its pane without
+        // opening anything, a double click opens it, and a right click
+        // offers the rest, such as marking it unread again.
         auto *ctfList = item(root, "ctfList");
         const QPoint firstCtf = ctfList->mapToScene(QPointF(40, 5)).toPoint();
+        const int before = opened.size();
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, firstCtf);
         QCOMPARE(window->property("pane").toString(), QString("ctf"));
+        QCOMPARE(ctfList->property("currentIndex").toInt(), 0);
+        QCOMPARE(opened.size(), before);
+        QTest::mouseDClick(window, Qt::LeftButton, Qt::NoModifier, firstCtf);
+        QCOMPARE(opened.size(), before + 1);
         QCOMPARE(opened.last(), QUrl("https://ctftime.org/event/3523/"));
         const QPoint firstKev = kevList->mapToScene(QPointF(40, 5)).toPoint();
         QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, firstKev);
