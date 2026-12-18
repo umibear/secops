@@ -151,6 +151,32 @@ private slots:
         QCOMPARE(Parse::feed(longTitle, "X")->first().title.size(), 300);
     }
 
+    void aFeedThatSendsTooMuchIsCut() {
+        const QByteArray date = "<pubDate>Thu, 17 Dec 2026 10:00:00 GMT</pubDate>";
+        // A link of no real length is no link, whatever stands beside it.
+        const QByteArray longLink = "<rss><channel>"
+            "<item><title>Too long</title><link>https://example.com/" + QByteArray(3000, 'a') + "</link>" + date + "</item>"
+            "<item><title>Kept</title><link>https://example.com/" + QByteArray(1000, 'a') + "</link>" + date + "</item>"
+            "</channel></rss>";
+        const auto linked = Parse::feed(longLink, "X");
+        QVERIFY(linked.has_value());
+        QCOMPARE(linked->size(), 1);
+        QCOMPARE(linked->first().title, QString("Kept"));
+        QVERIFY(!Parse::isWebUrl("https://example.com/" + QString(3000, 'a')));
+
+        // More items than any feed lists: the first five hundred are kept.
+        QByteArray many = "<rss><channel>";
+        for (int i = 0; i < 2000; ++i)
+            many += "<item><title>Item " + QByteArray::number(i) + "</title><link>https://example.com/" + QByteArray::number(i)
+                    + "</link>" + date + "</item>";
+        many += "</channel></rss>";
+        const auto cut = Parse::feed(many, "X");
+        QVERIFY(cut.has_value());
+        QCOMPARE(cut->size(), 500);
+        QCOMPARE(cut->first().title, QString("Item 0"));
+        QCOMPARE(Parse::ossSecurity(many)->size(), 500);
+    }
+
     void readsOssSecurity() {
         const auto items = Parse::ossSecurity(fixture("oss.xml"));
         QVERIFY(items.has_value());

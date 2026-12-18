@@ -17,7 +17,7 @@ namespace Parse {
 
 // "&amp;", "&#8217;" and their kind as the characters they stand for.
 QString decodeEntities(const QString &text);
-// Only http and https links are ever kept or opened.
+// Only http and https links of a link's length are ever kept or opened.
 bool isWebUrl(const QString &url);
 
 // The headlines of an RSS 2.0 or Atom feed, as news from `source`.

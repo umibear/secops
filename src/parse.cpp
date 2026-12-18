@@ -13,6 +13,11 @@ namespace {
 
 // A headline is a line or three; anything longer is a mistake or an attack.
 const int maxTitle = 300;
+// No real link is this long, and one that is would be kept as a row's name.
+const int maxLink = 2048;
+// The busiest feed lists a hundred or two; one that lists more is cut here,
+// its first items kept.
+const int maxEntries = 500;
 
 struct Entry {
     QString title, link, description, date, guid;
@@ -53,7 +58,7 @@ std::optional<QList<Entry>> readRss(const QByteArray &data) {
     QXmlStreamReader xml(data);
     enum { Unknown, Rss, Atom } dialect = Unknown;
     QList<Entry> entries;
-    while (!xml.atEnd()) {
+    while (!xml.atEnd() && entries.size() < maxEntries) {
         xml.readNext();
         if (!xml.isStartElement())
             continue;
@@ -165,6 +170,8 @@ QString Parse::decodeEntities(const QString &text) {
 }
 
 bool Parse::isWebUrl(const QString &url) {
+    if (url.size() > maxLink)
+        return false;
     const QUrl parsed(url, QUrl::StrictMode);
     return parsed.isValid() && !parsed.host().isEmpty() && (parsed.scheme() == "http" || parsed.scheme() == "https");
 }
