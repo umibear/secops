@@ -181,6 +181,10 @@ An AppImage runs where glibc is at least as new as where it was built, so the
 released one is built on Ubuntu 22.04 by the release workflow, which also
 starts it on Debian and Fedora before publishing.
 
+Every build is hardened, whatever the distribution's compiler does by default:
+stack protectors, checked standard containers, and a relocation table that is
+read-only once the app has started. `-DSECOPS_HARDENING=OFF` builds without.
+
 ## Tested on
 
 - Omarchy, where it is developed.

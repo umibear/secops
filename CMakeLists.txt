@@ -21,6 +21,33 @@ target_link_libraries(secops_core PUBLIC
   Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus Qt6::Sql)
 target_compile_options(secops_core PUBLIC -Wall -Wextra)
 
+# Everything the app shows was written by strangers, so it is built to stop
+# rather than carry on when memory is misused, whatever the distribution's
+# compiler does by default: stack protectors, checked standard containers,
+# a read-only relocation table with nothing left to resolve later, and no
+# executable stack. -DSECOPS_HARDENING=OFF builds without them.
+option(SECOPS_HARDENING "Build with stack, container and linker hardening" ON)
+if(SECOPS_HARDENING)
+  include(CheckCXXCompilerFlag)
+  include(CheckPIESupported)
+  check_pie_supported()
+  set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+  foreach(flag -fstack-protector-strong -fstack-clash-protection -fcf-protection)
+    string(MAKE_C_IDENTIFIER "secops_has${flag}" has_flag)
+    check_cxx_compiler_flag(${flag} ${has_flag})
+    if(${has_flag})
+      target_compile_options(secops_core PUBLIC ${flag})
+    endif()
+  endforeach()
+  target_compile_definitions(secops_core PUBLIC _GLIBCXX_ASSERTIONS)
+  # Fortified libc calls need an optimized build, and a distribution's own
+  # flags may already ask for them at a level of its choosing.
+  if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug" AND NOT "${CMAKE_CXX_FLAGS} $ENV{CPPFLAGS}" MATCHES "_FORTIFY_SOURCE")
+    target_compile_options(secops_core PUBLIC -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2)
+  endif()
+  target_link_options(secops_core PUBLIC LINKER:-z,relro LINKER:-z,now LINKER:-z,noexecstack)
+endif()
+
 add_executable(secops src/main.cpp src/resources.qrc)
 target_link_libraries(secops PRIVATE secops_core)
 
