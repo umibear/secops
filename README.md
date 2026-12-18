@@ -176,7 +176,7 @@ Omarchy, the text scaling setting on GNOME and the desktops that share it.
 ## Build
 
 SecOps is C++ and Qt Quick, built with CMake. It needs Qt 6.5 or later (base,
-declarative, SVG, Wayland), `cmake`, `make` and a C++ compiler.
+declarative, SVG, Wayland), `cmake`, `make` and a C++20 compiler.
 
 ```sh
 bin/build                                  # build/secops
