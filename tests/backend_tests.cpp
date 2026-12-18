@@ -766,6 +766,35 @@ private slots:
         QVERIFY(!backend.showDetail("nowhere", 0));
     }
 
+    void copiesARowsLinkOrItsCve() {
+        Desk desk;
+        Backend &backend = *desk.backend;
+        QStringList copied;
+        backend.setCopier([&](const QString &text) { copied << text; });
+
+        const int barracuda = rowOf(backend.kev(), "kev:CVE-2026-151754");
+        QCOMPARE(backend.cveAt("kev", barracuda), QString("CVE-2026-151754"));
+        QCOMPARE(backend.copyCve("kev", barracuda), QString("CVE-2026-151754"));
+        QCOMPARE(backend.copyLink("kev", barracuda), QString("https://nvd.nist.gov/vuln/detail/CVE-2026-151754"));
+        QCOMPARE(copied, (QStringList{"CVE-2026-151754", "https://nvd.nist.gov/vuln/detail/CVE-2026-151754"}));
+        // Copying is not reading.
+        QCOMPARE(backend.kev()->get(barracuda).value("read").toBool(), false);
+
+        // A row that names no CVE copies none, and says so by returning nothing.
+        QCOMPARE(backend.cveAt("ctf", 0), QString());
+        QCOMPARE(backend.copyCve("ctf", 0), QString());
+        QCOMPARE(backend.copyLink("ctf", 0), QString("https://ctftime.org/event/3523/"));
+        QCOMPARE(backend.copyLink("ctf", 99), QString());
+        QCOMPARE(backend.copyLink("nowhere", 0), QString());
+        QCOMPARE(copied.size(), 3);
+
+        // The CVE whose details are open.
+        QCOMPARE(backend.copyDetailCve(), QString());
+        QVERIFY(backend.showDetail("kev", barracuda));
+        QCOMPARE(backend.copyDetailCve(), QString("CVE-2026-151754"));
+        QCOMPARE(copied.size(), 4);
+    }
+
     void aSearchLooksThroughEverything() {
         Desk desk;
         Backend &backend = *desk.backend;

@@ -1,7 +1,9 @@
 #include "backend.h"
 
 #include <QDateTime>
+#include <QClipboard>
 #include <QDesktopServices>
+#include <QGuiApplication>
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -124,7 +126,8 @@ int unread(const QList<Entry> &entries) {
 Backend::Backend(Store *store, Transport *transport, Clock clock, QObject *parent)
     : QObject(parent), m_store(store), m_transport(transport),
       m_clock(clock ? std::move(clock) : Clock([] { return QDateTime::currentSecsSinceEpoch(); })),
-      m_fetcher(store, transport, m_clock), m_announcer(store, &m_fetcher), m_open([](const QUrl &url) { QDesktopServices::openUrl(url); }) {
+      m_fetcher(store, transport, m_clock), m_announcer(store, &m_fetcher), m_open([](const QUrl &url) { QDesktopServices::openUrl(url); }),
+      m_copy([](const QString &text) { QGuiApplication::clipboard()->setText(text); }) {
     m_now = m_clock();
     m_topics = m_store->list("topics", {"linux", "network", "web"});
     m_words = m_store->list("words");
@@ -204,6 +207,45 @@ void Backend::setActive(bool active) {
 
 RowModel *Backend::model(const QString &pane) {
     return pane == "news" ? &m_news : pane == "vulns" ? &m_vulns : pane == "kev" ? &m_kev : pane == "ctf" ? &m_ctf : nullptr;
+}
+
+const RowModel *Backend::model(const QString &pane) const {
+    return const_cast<Backend *>(this)->model(pane);
+}
+
+QString Backend::cveAt(const QString &pane, int index) const {
+    const RowModel *list = model(pane);
+    const QVariantMap row = list ? list->get(index) : QVariantMap();
+    // A row says which CVE it is about in one of these, most certain first.
+    QString cve;
+    for (const char *field : {"cve", "id", "title"}) {
+        if (cve.isEmpty())
+            cve = cveIn(row.value(field).toString());
+    }
+    return cve;
+}
+
+QString Backend::copyLink(const QString &pane, int index) {
+    const RowModel *list = model(pane);
+    const QString url = list ? list->get(index).value("url").toString() : QString();
+    if (!Parse::isWebUrl(url))
+        return {};
+    m_copy(url);
+    return url;
+}
+
+QString Backend::copyCve(const QString &pane, int index) {
+    const QString cve = cveAt(pane, index);
+    if (!cve.isEmpty())
+        m_copy(cve);
+    return cve;
+}
+
+QString Backend::copyDetailCve() {
+    const QString cve = m_detail.value("cve").toString();
+    if (!cve.isEmpty())
+        m_copy(cve);
+    return cve;
 }
 
 void Backend::toggleUnreadOnly() {
@@ -741,12 +783,7 @@ void Backend::toggleAllSeverities() {
 bool Backend::showDetail(const QString &pane, int index) {
     RowModel *list = model(pane);
     const QVariantMap row = list ? list->get(index) : QVariantMap();
-    // A row says which CVE it is about in one of these, most certain first.
-    QString cve;
-    for (const char *field : {"cve", "id", "title"}) {
-        if (cve.isEmpty())
-            cve = cveIn(row.value(field).toString());
-    }
+    const QString cve = cveAt(pane, index);
     if (cve.isEmpty())
         return false;
     // A row that is one thing has been looked at; one that holds several has not.

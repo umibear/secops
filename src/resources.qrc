@@ -14,6 +14,7 @@
         <file>Badge.qml</file>
         <file>Chip.qml</file>
         <file>KeyBar.qml</file>
+        <file>MenuRow.qml</file>
         <file>CveDetail.qml</file>
         <file>Stat.qml</file>
         <file>PlainLabel.qml</file>

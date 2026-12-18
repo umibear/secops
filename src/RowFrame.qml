@@ -3,7 +3,7 @@ import QtQuick.Layouts
 
 // What every row of a list has: the highlight under the keyboard, the dimming
 // once read, and the mouse. A click opens the row, as Return does; a right
-// click marks it read or unread, as Space does.
+// click asks what else to do with it.
 Item {
     id: frame
     required property var row
@@ -53,7 +53,7 @@ Item {
             frame.list.moved()
             frame.list.picked()
             if (mouse.button === Qt.RightButton)
-                backend.toggleRead(frame.list.pane, frame.index)
+                frame.list.menuAsked(frame.index, frame.mapToItem(null, mouse.x, mouse.y))
             else
                 backend.activate(frame.list.pane, frame.index)
         }

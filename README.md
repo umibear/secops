@@ -37,6 +37,7 @@ shows every pane at once; a narrow one shows one pane with tabs.
 | `Return` | Open in the browser, unfold a group, or show an exploited CVE's details |
 | `O` | Open in the browser |
 | `D` | Show the details of the CVE a row names |
+| `C` `Shift+C` | Copy the row's link, or the id of the CVE it names |
 | `Space` | Mark read or unread |
 | `A` | Mark the whole pane read |
 | `Shift+A` | Mark every pane read |
@@ -47,7 +48,8 @@ shows every pane at once; a narrow one shows one pane with tabs.
 | `?` | Show or hide the shortcuts |
 | `Q` | Quit |
 
-With the mouse, a click opens a row and a right click marks it read or unread.
+With the mouse, a click opens a row and a right click offers the rest: the
+details, copying, marking read.
 The main keys stand along the bottom of the window, to press or to click.
 
 ## Sources

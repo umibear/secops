@@ -33,7 +33,9 @@ ApplicationWindow {
     // Single keys are off while a text field has the keyboard, or typing a Q
     // into the search would quit.
     readonly property bool typing: searchField.activeFocus || filters.opened
-    readonly property bool keys: !typing && !help.opened && !detail.opened
+    readonly property bool keys: !typing && !help.opened && !detail.opened && !rowMenu.opened
+    // What was just done, said beside the keys for a moment.
+    property string said
     readonly property bool searching: backend.search !== ""
 
     function step(by) {
@@ -53,6 +55,8 @@ ApplicationWindow {
             backend.showDetail(pane, list.currentIndex)
         else if (how === "read")
             backend.toggleRead(pane, list.currentIndex)
+        else if (how === "link" || how === "cve")
+            win.copy(how, pane, list.currentIndex)
         else if (how === "down")
             list.incrementCurrentIndex()
         else if (how === "up")
@@ -62,6 +66,24 @@ ApplicationWindow {
         else if (how === "last")
             list.currentIndex = list.count - 1
         list.moved()
+    }
+    function say(what) {
+        said = what
+        if (what !== "")
+            quiet.restart()
+    }
+    function copy(what, pane, index) {
+        const copied = what === "cve" ? backend.copyCve(pane, index) : backend.copyLink(pane, index)
+        say(copied !== "" ? qsTr("Copied %1").arg(copied)
+          : what === "cve" ? qsTr("This row names no CVE") : qsTr("This row has no link"))
+    }
+    // `at` is where in the window the click was.
+    function menu(pane, index, at) {
+        rowMenu.pane = pane
+        rowMenu.index = index
+        rowMenu.row = backend[pane].get(index)
+        rowMenu.cve = backend.cveAt(pane, index)
+        rowMenu.popup(Overlay.overlay, Math.min(at.x, win.width - rowMenu.width - 8), Math.min(at.y, win.height - rowMenu.height - 8))
     }
     function emptyText(what, total) {
         if (win.searching)
@@ -90,6 +112,10 @@ ApplicationWindow {
     Shortcut { sequences: ["Return", "Enter"]; enabled: win.keys; onActivated: win.act("open") }
     Shortcut { sequence: "O"; enabled: win.keys; onActivated: win.act("browser") }
     Shortcut { sequence: "D"; enabled: win.keys; onActivated: win.act("detail") }
+    Shortcut { sequence: "C"; enabled: win.keys; onActivated: win.act("link") }
+    Shortcut { sequence: "Shift+C"; enabled: win.keys; onActivated: win.act("cve") }
+    // Not a poll: it runs once, to take a message away again.
+    Timer { id: quiet; interval: 4000; onTriggered: win.said = "" }
     Shortcut { sequences: ["Down", "J"]; enabled: win.keys; onActivated: win.act("down") }
     Shortcut { sequences: ["Up", "K"]; enabled: win.keys; onActivated: win.act("up") }
     Shortcut { sequences: ["Home", "G"]; enabled: win.keys; onActivated: win.act("first") }
@@ -317,6 +343,7 @@ ApplicationWindow {
                             model: backend.news
                             delegate: NewsRow { }
                             onPicked: win.pane = "news"
+                            onMenuAsked: (index, at) => win.menu("news", index, at)
                             emptyText: win.emptyText(backend.headlines === 0 ? qsTr("no headlines yet")
                                                                              : qsTr("no headlines match these topics"),
                                                      backend.headlines)
@@ -370,6 +397,7 @@ ApplicationWindow {
                             model: backend.vulns
                             delegate: VulnRow { }
                             onPicked: win.pane = "vulns"
+                            onMenuAsked: (index, at) => win.menu("vulns", index, at)
                             emptyText: win.emptyText(backend.ecosystems.length === 0 ? qsTr("pick an ecosystem above")
                                                                                      : qsTr("no advisories to show"),
                                                      backend.ecosystems.length)
@@ -399,6 +427,7 @@ ApplicationWindow {
                         model: backend.ctf
                         delegate: CtfRow { }
                         onPicked: win.pane = "ctf"
+                        onMenuAsked: (index, at) => win.menu("ctf", index, at)
                         emptyText: win.emptyText(qsTr("no CTFs in the next two weeks"), 0)
                     }
                 }
@@ -424,6 +453,7 @@ ApplicationWindow {
                         model: backend.kev
                         delegate: KevRow { }
                         onPicked: win.pane = "kev"
+                        onMenuAsked: (index, at) => win.menu("kev", index, at)
                         emptyText: win.emptyText(qsTr("nothing added in the last three months"), backend.kevTotal)
                     }
                 }
@@ -523,6 +553,10 @@ ApplicationWindow {
                 elide: Text.ElideRight
             }
 
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 16
+
             KeyBar {
                 objectName: "keys"
                 Layout.fillWidth: true
@@ -538,6 +572,17 @@ ApplicationWindow {
                     { name: "readAll", keys: "⇧A", label: qsTr("mark all read"),
                       run: function() { backend.markEverythingRead() } }
                 ]
+            }
+            PlainLabel {
+                objectName: "said"
+                Layout.maximumWidth: Math.round(420 * theme.textScale)
+                Layout.alignment: Qt.AlignTop
+                visible: text !== ""
+                text: win.said
+                elide: Text.ElideMiddle
+                font.pixelSize: Math.round(11 * theme.textScale)
+                color: theme.colors.green
+            }
             }
         }
     }
@@ -651,6 +696,61 @@ ApplicationWindow {
         }
     }
 
+    // What a right click on a row offers: everything the keys do to a row.
+    Menu {
+        id: rowMenu
+        objectName: "rowMenu"
+        property string pane
+        property int index: -1
+        property var row: ({})
+        property string cve
+        padding: 4
+        // As wide as its longest line, which names a CVE.
+        width: Math.max(openLine.implicitWidth, detailLine.shown ? detailLine.implicitWidth : 0,
+                        linkLine.implicitWidth, readLine.implicitWidth) + leftPadding + rightPadding
+        // Material's own leaves a custom window color see-through.
+        background: Rectangle {
+            color: theme.background
+            border.color: theme.colors.selection
+            radius: theme.radius
+        }
+        onClosed: root.forceActiveFocus()
+
+        MenuRow {
+            id: openLine
+            objectName: "menuOpen"
+            text: qsTr("Open in the browser")
+            onTriggered: backend.openInBrowser(rowMenu.pane, rowMenu.index)
+        }
+        MenuRow {
+            id: detailLine
+            objectName: "menuDetail"
+            text: qsTr("Show everything about %1").arg(rowMenu.cve)
+            shown: rowMenu.cve !== ""
+            onTriggered: backend.showDetail(rowMenu.pane, rowMenu.index)
+        }
+        MenuRow {
+            id: linkLine
+            objectName: "menuLink"
+            text: qsTr("Copy the link")
+            onTriggered: win.copy("link", rowMenu.pane, rowMenu.index)
+        }
+        MenuRow {
+            objectName: "menuCve"
+            text: qsTr("Copy %1").arg(rowMenu.cve)
+            shown: rowMenu.cve !== ""
+            onTriggered: win.copy("cve", rowMenu.pane, rowMenu.index)
+        }
+        MenuRow {
+            id: readLine
+            objectName: "menuRead"
+            text: rowMenu.row.read ? qsTr("Mark unread") : qsTr("Mark read")
+            // A CTF is not something one has read or not.
+            shown: (rowMenu.row.ids || []).length > 0
+            onTriggered: backend.toggleRead(rowMenu.pane, rowMenu.index)
+        }
+    }
+
     CveDetail {
         id: detail
         objectName: "detail"
@@ -697,6 +797,7 @@ ApplicationWindow {
                     { keys: "Return", action: qsTr("Open, unfold a group, or show an exploited CVE") },
                     { keys: "O", action: qsTr("Open in the browser") },
                     { keys: "D", action: qsTr("Show everything about the row's CVE") },
+                    { keys: "C  ⇧C", action: qsTr("Copy the link, or the CVE's id") },
                     { keys: "Space", action: qsTr("Mark read or unread") },
                     { keys: "A", action: qsTr("Mark the whole pane read") },
                     { keys: "⇧A", action: qsTr("Mark every pane read") },

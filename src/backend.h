@@ -71,6 +71,8 @@ public:
     void start();
     // What opens a link: the desktop's browser, unless a test says otherwise.
     void setOpener(std::function<void(const QUrl &)> opener) { m_open = std::move(opener); }
+    // What takes copied text: the clipboard, unless a test says otherwise.
+    void setCopier(std::function<void(const QString &)> copier) { m_copy = std::move(copier); }
     // Where notices of what a fetch brought go while the window is not the
     // one in front. None are sent until this is set.
     void setNotices(Notices *notices) { m_announcer.setNotices(notices); }
@@ -129,6 +131,14 @@ public:
     Q_INVOKABLE void closeDetail();
     // Opens one of the links the details list.
     Q_INVOKABLE void openDetailLink(int index);
+    // The CVE a row names, or nothing.
+    Q_INVOKABLE QString cveAt(const QString &pane, int index) const;
+    // Put the row's link, or the CVE it names, on the clipboard. Each
+    // returns what it copied, and nothing when the row has none.
+    Q_INVOKABLE QString copyLink(const QString &pane, int index);
+    Q_INVOKABLE QString copyCve(const QString &pane, int index);
+    // The same for the CVE whose details are open.
+    Q_INVOKABLE QString copyDetailCve();
     Q_INVOKABLE void toggleRead(const QString &pane, int index);
     Q_INVOKABLE void markAllRead(const QString &pane);
     // Every list at once: what each shows now, as markAllRead does for one.
@@ -164,6 +174,7 @@ signals:
 
 private:
     RowModel *model(const QString &pane);
+    const RowModel *model(const QString &pane) const;
     void rebuild(const QString &pane);
     void rebuildNews();
     void rebuildVulns();
@@ -184,6 +195,7 @@ private:
     Fetcher m_fetcher;
     Announcer m_announcer;
     std::function<void(const QUrl &)> m_open;
+    std::function<void(const QString &)> m_copy;
     RowModel m_news, m_vulns, m_kev, m_ctf;
     QTimer m_minute, m_due;
     bool m_active = false;

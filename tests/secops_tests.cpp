@@ -407,6 +407,8 @@ private slots:
         Backend backend(&store, &network, [now] { return now; });
         QList<QUrl> opened;
         backend.setOpener([&](const QUrl &url) { opened << url; });
+        QStringList copied;
+        backend.setCopier([&](const QString &text) { copied << text; });
         // Every headline, so the first row is the newest of them all.
         for (const QString &topic : backend.topics())
             backend.toggleTopic(topic);
@@ -479,6 +481,10 @@ private slots:
         QCOMPARE(window->findChild<QObject *>("detailCve")->property("text").toString(), QString("CVE-2026-151754"));
         QVERIFY(window->findChild<QObject *>("detailAbout")->property("text").toString().contains("OS command injection"));
         QVERIFY(window->findChild<QObject *>("detailEpss")->property("text").toString().startsWith("94.2% likely"));
+        QTest::keyClick(window, Qt::Key_C);
+        QCOMPARE(copied, QStringList{"CVE-2026-151754"});
+        QCOMPARE(window->findChild<QObject *>("detailKeys")->property("text").toString(), QString("Copied CVE-2026-151754"));
+        copied.clear();
         QTest::keyClick(window, Qt::Key_J);
         QCOMPARE(kevList->property("currentIndex").toInt(), kevRow);
         QCOMPARE(detail->property("current").toInt(), 0);
@@ -505,7 +511,7 @@ private slots:
         QCOMPARE(window->property("pane").toString(), QString("kev"));
 
         // A click opens a row and brings the keyboard to its pane; a right
-        // click marks it unread again.
+        // click offers the rest, such as marking it unread again.
         auto *ctfList = item(root, "ctfList");
         const QPoint firstCtf = ctfList->mapToScene(QPointF(40, 5)).toPoint();
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, firstCtf);
@@ -514,7 +520,29 @@ private slots:
         const QPoint firstKev = kevList->mapToScene(QPointF(40, 5)).toPoint();
         QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, firstKev);
         QCOMPARE(window->property("pane").toString(), QString("kev"));
+        auto *rowMenu = window->findChild<QObject *>("rowMenu");
+        QTRY_VERIFY(rowMenu->property("opened").toBool());
+        // While it is open the keys are its own: A marks nothing read.
+        QVERIFY(!window->property("keys").toBool());
+        auto *menuRead = window->findChild<QQuickItem *>("menuRead");
+        QCOMPARE(menuRead->property("text").toString(), QString("Mark unread"));
+        QCOMPARE(window->findChild<QQuickItem *>("menuCve")->property("text").toString(), QString("Copy CVE-2026-133146"));
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, menuRead->mapToScene(QPointF(10, 10)).toPoint());
+        QTRY_VERIFY(!rowMenu->property("visible").toBool());
         QCOMPARE(backend.unreadKev(), 1);
+
+        // C copies the row's link and Shift+C the CVE it names, and the
+        // window says which; a CTF names none.
+        QTest::keyClick(window, Qt::Key_C, Qt::ShiftModifier);
+        QCOMPARE(copied, QStringList{"CVE-2026-133146"});
+        QCOMPARE(item(root, "said")->property("text").toString(), QString("Copied CVE-2026-133146"));
+        QTest::keyClick(window, Qt::Key_C);
+        QCOMPARE(copied.last(), QString("https://nvd.nist.gov/vuln/detail/CVE-2026-133146"));
+        QTest::keyClick(window, Qt::Key_5);
+        QTest::keyClick(window, Qt::Key_C, Qt::ShiftModifier);
+        QCOMPARE(copied.size(), 2);
+        QCOMPARE(item(root, "said")->property("text").toString(), QString("This row names no CVE"));
+        QTest::keyClick(window, Qt::Key_3);
 
         // A slash starts a search, which takes the letters the shortcuts
         // would have: the Q in it does not quit.

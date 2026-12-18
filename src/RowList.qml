@@ -13,6 +13,8 @@ ListView {
     // row: a fetch that adds rows above it would otherwise carry it down.
     property bool pinned: true
     signal picked()
+    // A row was right-clicked: the window shows what can be done with it.
+    signal menuAsked(int index, point at)
 
     function moved() { pinned = currentIndex <= 0 }
 

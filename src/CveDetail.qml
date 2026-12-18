@@ -19,6 +19,8 @@ Popup {
     readonly property var links: cve.links || []
     // The link the keyboard is on.
     property int current: 0
+    // Whether the CVE's id was just copied, which the last line then says.
+    property bool copied: false
 
     function move(by) {
         current = Math.max(0, Math.min(links.length - 1, current + by))
@@ -40,7 +42,7 @@ Popup {
         border.color: theme.colors.selection
         radius: theme.radius
     }
-    onOpened: current = 0
+    onOpened: { current = 0; copied = false }
     onClosed: backend.closeDetail()
 
     ColumnLayout {
@@ -59,6 +61,7 @@ Popup {
             onActivated: backend.openDetailLink(detail.current)
         }
         Shortcut { sequences: ["D", "Q"]; enabled: detail.opened; onActivated: detail.close() }
+        Shortcut { sequences: ["C", "Shift+C"]; enabled: detail.opened; onActivated: detail.copied = backend.copyDetailCve() !== "" }
 
         RowLayout {
             Layout.fillWidth: true
@@ -228,7 +231,9 @@ Popup {
 
         Label {
             Layout.fillWidth: true
-            text: qsTr("Return opens the link · Esc closes")
+            objectName: "detailKeys"
+            text: detail.copied ? qsTr("Copied %1").arg(detail.known ? detail.cve.cve : "")
+                                : qsTr("Return opens the link · C copies the CVE's id · Esc closes")
             color: theme.colors.muted
             font.pixelSize: Math.round(11 * theme.textScale)
         }
