@@ -51,3 +51,16 @@ jobs:
 
       - name: Build and test
         run: su tester -c 'LANG=en_US.UTF-8 dbus-run-session -- ${{ matrix.run }}'
+
+      # The input a fuzz run stopped at, to run again where it can be looked into.
+      - name: Keep what the fuzzer found
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-finding
+          path: |
+            build/fuzz/crash-*
+            build/fuzz/timeout-*
+            build/fuzz/oom-*
+            build/fuzz/leak-*
+          if-no-files-found: ignore
