@@ -57,6 +57,23 @@ private slots:
         QVERIFY(!store.items("news")[1].read);
     }
 
+    void saysWhichItemsWereNew() {
+        QTemporaryDir dir;
+        Store store(dir.filePath("secops.db"));
+        Item a, b, c;
+        a.id = "a";
+        b.id = "b";
+        c.id = "c";
+        a.kind = b.kind = c.kind = "news";
+        QCOMPARE(store.save({a, b}), (QStringList{"a", "b"}));
+        // Known ones are refreshed and not new; one sent twice is new once.
+        a.title = "changed";
+        QCOMPARE(store.save({a, c, c}), QStringList{"c"});
+        QCOMPARE(store.save({a, b, c}), QStringList());
+        QCOMPARE(store.save({}), QStringList());
+        QCOMPARE(store.items("news").size(), 3);
+    }
+
     void savesAnItemWithNothingButItsId() {
         QTemporaryDir dir;
         Store store(dir.filePath("secops.db"));

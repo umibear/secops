@@ -1,0 +1,6 @@
+[Unit]
+Description=SecOps: fetch the security briefing and notify of what is new
+
+[Service]
+Type=oneshot
+ExecStart=@SECOPS_EXEC@ --fetch

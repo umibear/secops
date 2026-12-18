@@ -2,6 +2,8 @@
     <qresource prefix="/">
         <file>Main.qml</file>
         <file alias="secops.desktop">../share/secops.desktop</file>
+        <file alias="secops-fetch.service.in">../share/secops-fetch.service.in</file>
+        <file alias="secops-fetch.timer">../share/secops-fetch.timer</file>
         <file>BriefPane.qml</file>
         <file>RowList.qml</file>
         <file>RowFrame.qml</file>

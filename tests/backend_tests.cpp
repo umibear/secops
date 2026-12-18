@@ -484,6 +484,60 @@ private slots:
         QCOMPARE(marked, 1);
     }
 
+    void keepsWhetherToNotify() {
+        Desk desk;
+        QVERIFY(desk.backend->notify());
+        QSignalSpy filters(desk.backend.get(), &Backend::filtersChanged);
+        desk.backend->toggleNotify();
+        QCOMPARE(filters.size(), 1);
+        QVERIFY(!desk.backend->notify());
+        desk.reopen();
+        QVERIFY(!desk.backend->notify());
+        desk.backend->toggleNotify();
+        QVERIFY(desk.backend->notify());
+    }
+
+    void tellsOnlyWhileNobodyIsLooking() {
+        Desk desk;
+        FakeNotices notices;
+        desk.backend->setNotices(&notices);
+        const QString catalog = "www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json";
+
+        // In front of the user, a new exploited CVE is in the list they see.
+        desk.backend->setActive(true);
+        desk.now += 3601;
+        desk.network.answer(catalog, kevWith({"CVE-2026-160001"}, "Fortinet", "FortiOS", "2026-12-18"), 200, "\"2\"");
+        desk.backend->refresh();
+        QCOMPARE(desk.backend->kev()->get(0).value("cve").toString(), QString("CVE-2026-160001"));
+        QCOMPARE(notices.shown.size(), 0);
+
+        // Behind other windows, it is told.
+        desk.backend->setActive(false);
+        desk.now += 3601;
+        desk.network.answer(catalog, kevWith({"CVE-2026-160001", "CVE-2026-160002"}, "Fortinet", "FortiOS", "2026-12-18"), 200, "\"3\"");
+        desk.backend->refresh();
+        QCOMPARE(notices.shown.size(), 1);
+        QCOMPARE(notices.shown.first().lines, QStringList{"CVE-2026-160002 · Fortinet FortiOS"});
+    }
+
+    void showsWhatSomethingElseSaved() {
+        Desk desk;
+        const int before = desk.backend->kev()->count();
+        // A background fetch is another process with the same file open.
+        Store other(desk.dir.filePath("secops.db"));
+        Item item;
+        item.id = "kev:CVE-2026-170000";
+        item.kind = "kev";
+        item.title = "Saved elsewhere";
+        item.time = desk.now - 60;
+        item.extra = {{"cve", "CVE-2026-170000"}};
+        other.save({item});
+        QCOMPARE(desk.backend->kev()->count(), before);
+        desk.backend->reload();
+        QCOMPARE(desk.backend->kev()->count(), before + 1);
+        QCOMPARE(desk.backend->kev()->get(0).value("cve").toString(), QString("CVE-2026-170000"));
+    }
+
     void showsWhatIsKnownAboutACve() {
         Desk desk;
         plantMentions(desk);

@@ -618,6 +618,14 @@ ApplicationWindow {
                 checked: backend.allSeverities
                 onClicked: backend.toggleAllSeverities()
             }
+
+            Label { text: qsTr("While the window is not in front"); color: theme.colors.muted; font.pixelSize: Math.round(11 * theme.textScale) }
+            CheckBox {
+                objectName: "notify"
+                text: qsTr("Notify of new exploited CVEs and the watchlist")
+                checked: backend.notify
+                onClicked: backend.toggleNotify()
+            }
         }
     }
 

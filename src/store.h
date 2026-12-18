@@ -35,7 +35,8 @@ public:
     QString error() const { return m_error; }
 
     // Adds new items and refreshes known ones, leaving read state alone.
-    void save(const QList<Item> &items);
+    // Returns the ids of those that were new.
+    QStringList save(const QList<Item> &items);
     // Newest first. A search looks through titles and extra's text, and
     // reaches every item of the kind whatever `since` says.
     QList<Item> items(const QString &kind, qint64 since = 0, const QString &search = {}) const;

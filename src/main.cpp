@@ -1,9 +1,13 @@
 // secops — a security briefing: news, advisories, exploited CVEs, threat intel and CTFs.
 
 #include <QCommandLineParser>
+#include <QEventLoop>
+#include <QFileInfo>
+#include <QFileSystemWatcher>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QKeySequence>
+#include <QLockFile>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
@@ -15,6 +19,7 @@
 
 #include "appearance.h"
 #include "backend.h"
+#include "background.h"
 #include "launcher.h"
 #include "store.h"
 #include "theme.h"
@@ -25,7 +30,8 @@ int main(int argc, char *argv[]) {
     // QGuiApplication gives up without a display before it has seen the
     // arguments, and these need no window.
     for (int i = 1; i < argc; ++i)
-        for (const char *option : {"--help", "-h", "--help-all", "--version", "-v", "--install", "--uninstall"})
+        for (const char *option :
+             {"--help", "-h", "--help-all", "--version", "-v", "--install", "--uninstall", "--fetch", "--status"})
             if (qstrcmp(argv[i], option) == 0)
                 qputenv("QT_QPA_PLATFORM", "offscreen");
 
@@ -39,7 +45,12 @@ int main(int argc, char *argv[]) {
     arguments.addVersionOption();
     const QCommandLineOption offline("offline", "Show what is stored and fetch nothing.");
     arguments.addOption(offline);
-    const QCommandLineOption install("install", "Add SecOps to the app launcher, running this file.");
+    const QCommandLineOption fetch("fetch", "Fetch what is due with no window, notify of what is new, and exit.");
+    const QCommandLineOption status("status", "Print the threat level and the unread counts as JSON, and exit.");
+    arguments.addOption(fetch);
+    arguments.addOption(status);
+    const QCommandLineOption install(
+        "install", "Add SecOps to the app launcher, running this file, with the units of the background fetch.");
     const QCommandLineOption uninstall("uninstall", "Take SecOps out of the app launcher again.");
     arguments.addOption(install);
     arguments.addOption(uninstall);
@@ -59,6 +70,44 @@ int main(int argc, char *argv[]) {
         return problem.isEmpty() ? 0 : 1;
     }
 
+    // Installed before anything is translated, and every qsTr() binding is
+    // re-evaluated when the Omarchy language changes. Where no Omarchy
+    // language is picked, the system's is the user's.
+    Translator translator({}, ":/i18n", nullptr, true);
+    app.installTranslator(&translator);
+
+    if (arguments.isSet(fetch) || arguments.isSet(status)) {
+        QTextStream out(stdout), err(stderr);
+        Store store(Store::defaultPath());
+        if (!store.ok()) {
+            err << "The store could not be opened: " << store.error() << '\n';
+            return 1;
+        }
+        if (arguments.isSet(status)) {
+            out << Background::status(&store) << '\n';
+            return 0;
+        }
+        // An open window fetches by itself, and tells of what is new too.
+        QLockFile lock(Background::lockPath());
+        lock.setStaleLockTime(0);
+        if (!lock.tryLock(0)) {
+            out << "SecOps is open and fetches by itself\n";
+            return 0;
+        }
+        NetworkTransport network;
+        DesktopNotices notices;
+        const QStringList problems = Background::fetch(&store, &network, &notices);
+        if (notices.busy()) {
+            QEventLoop delivering;
+            QObject::connect(&notices, &DesktopNotices::idle, &delivering, &QEventLoop::quit);
+            delivering.exec();
+        }
+        // A source that is down is said, and tried again next time.
+        for (const QString &problem : problems)
+            err << problem << '\n';
+        return 0;
+    }
+
     // Matches the window to secops.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon. The compiled-in copy covers
     // a run from build/, and needs qt6-svg's icon engine.
@@ -67,12 +116,6 @@ int main(int argc, char *argv[]) {
 
     QQuickStyle::setStyle("Material");
 
-    // Installed before anything is translated, and every qsTr() binding is
-    // re-evaluated when the Omarchy language changes. Where no Omarchy
-    // language is picked, the system's is the user's.
-    Translator translator({}, ":/i18n", nullptr, true);
-    app.installTranslator(&translator);
-
     // Omarchy's theme where there is one, the desktop's own look elsewhere.
     Appearance desktop;
     Theme theme;
@@ -80,6 +123,28 @@ int main(int argc, char *argv[]) {
     Store store(Store::defaultPath());
     NetworkTransport network;
     Backend backend(&store, &network);
+    DesktopNotices notices;
+    // A window drawn for a screenshot is nobody's to be told things by.
+    if (qEnvironmentVariableIsEmpty("OMARCHY_LOOK_SCREENSHOT"))
+        backend.setNotices(&notices);
+
+    // The one who fetches holds the lock, so a background fetch leaves an
+    // open window to it. Should one be running just now, the window shows
+    // what it brought when it is done, and takes over.
+    QLockFile lock(Background::lockPath());
+    lock.setStaleLockTime(0);
+    QFileSystemWatcher fetching;
+    if (!arguments.isSet(offline) && !lock.tryLock(0)) {
+        const auto takeOver = [&] {
+            if (!lock.tryLock(0))
+                return;
+            fetching.removePaths(fetching.directories());
+            backend.reload();
+        };
+        QObject::connect(&fetching, &QFileSystemWatcher::directoryChanged, &app, takeOver);
+        fetching.addPath(QFileInfo(Background::lockPath()).absolutePath());
+        takeOver();
+    }
 
     QQmlApplicationEngine engine;
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);

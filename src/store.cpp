@@ -49,6 +49,8 @@ Store::Store(const QString &path) : m_connection(QUuid::createUuid().toString(QU
     // background fetch will need.
     run("PRAGMA journal_mode = WAL");
     run("PRAGMA synchronous = NORMAL");
+    // And the window waits its turn, rather than fail, while that fetch writes.
+    run("PRAGMA busy_timeout = 5000");
     run("CREATE TABLE IF NOT EXISTS items ("
         "id TEXT PRIMARY KEY, kind TEXT NOT NULL, source TEXT NOT NULL, title TEXT NOT NULL, "
         "url TEXT NOT NULL, time INTEGER NOT NULL, extra TEXT NOT NULL, haystack TEXT NOT NULL, "
@@ -75,11 +77,14 @@ bool Store::run(const QString &sql) {
     return false;
 }
 
-void Store::save(const QList<Item> &items) {
+QStringList Store::save(const QList<Item> &items) {
+    QStringList added;
     if (items.isEmpty())
-        return;
+        return added;
     QSqlDatabase db = QSqlDatabase::database(m_connection);
     db.transaction();
+    QSqlQuery known(db);
+    known.prepare("SELECT 1 FROM items WHERE id = ?");
     QSqlQuery query(db);
     query.prepare("INSERT INTO items (id, kind, source, title, url, time, extra, haystack) "
                   "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
@@ -87,6 +92,10 @@ void Store::save(const QList<Item> &items) {
                   "title = excluded.title, url = excluded.url, time = excluded.time, "
                   "extra = excluded.extra, haystack = excluded.haystack");
     for (const Item &item : items) {
+        known.addBindValue(text(item.id));
+        if (known.exec() && !known.next() && !added.contains(item.id))
+            added << item.id;
+        known.finish();
         query.addBindValue(text(item.id));
         query.addBindValue(text(item.kind));
         query.addBindValue(text(item.source));
@@ -99,6 +108,7 @@ void Store::save(const QList<Item> &items) {
             m_error = query.lastError().text();
     }
     db.commit();
+    return added;
 }
 
 QList<Item> Store::items(const QString &kind, qint64 since, const QString &search) const {

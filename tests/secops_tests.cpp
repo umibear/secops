@@ -542,6 +542,12 @@ private slots:
         type(window, "Fortinet");
         QTest::keyClick(window, Qt::Key_Return);
         QCOMPARE(backend.words(), QStringList{"fortinet"});
+        // Whether to notify is a checkbox there, on until turned off.
+        auto *notify = window->findChild<QObject *>("notify");
+        QVERIFY(notify && notify->property("checked").toBool());
+        backend.toggleNotify();
+        QVERIFY(!notify->property("checked").toBool());
+        backend.toggleNotify();
         // Nothing fetched names it, so the header counts nothing; a word
         // that the catalog has is counted there at once.
         QVERIFY(!item(root, "watched")->isVisible());

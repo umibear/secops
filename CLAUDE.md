@@ -74,6 +74,17 @@ at run time, never at build time.
 - Detect a distribution by `ID_LIKE` as well as `ID` in `/etc/os-release`: Omarchy
   is `ID=omarchy`, `ID_LIKE=arch`.
 
+# With no window
+
+- `secops --fetch` and the window fetch through the same `Fetcher` and tell of
+  what is new through the same `Announcer`; neither has a path of its own.
+- Whoever is fetching holds `secops.lock` beside the database. A second fetcher
+  for the same store stands back; it never waits and never fetches alongside.
+- A notice is plain text from the network. A notification service that reads
+  markup gets it escaped; the title is never markup.
+- Nothing polls. A background fetch is a systemd timer's to start, and the
+  window learns that one finished from the lock being released.
+
 # Fetched content is untrusted
 
 Everything shown comes from the network, so all of it is handled as untrusted input.

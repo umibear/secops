@@ -79,6 +79,23 @@ private slots:
         QVERIFY(QFileInfo::exists(dir.path() + "/applications/other.desktop"));
     }
 
+    void writesTheUnitsOfTheBackgroundFetch() {
+        QTemporaryDir dir;
+        QCOMPARE(Launcher::install(dir.path(), "/home/a b/Sec$Ops 100%.AppImage"), QString());
+        const QByteArray service = read(dir.path() + "/systemd/user/secops-fetch.service");
+        // Quoted for systemd, with its own two characters written twice.
+        QVERIFY2(service.contains("\nExecStart=\"/home/a b/Sec$$Ops 100%%.AppImage\" --fetch\n"), service.constData());
+        QVERIFY(service.contains("Type=oneshot"));
+        const QByteArray timer = read(dir.path() + "/systemd/user/secops-fetch.timer");
+        QVERIFY(timer.contains("OnUnitActiveSec=30min"));
+        QVERIFY(timer.contains("WantedBy=timers.target"));
+        QCOMPARE(Launcher::unitQuoted("/a/\"q\"/b\\c"), QString("\"/a/\\\"q\\\"/b\\\\c\""));
+
+        QCOMPARE(Launcher::uninstall(dir.path()), QString());
+        QVERIFY(!QFileInfo::exists(dir.path() + "/systemd/user/secops-fetch.service"));
+        QVERIFY(!QFileInfo::exists(dir.path() + "/systemd/user/secops-fetch.timer"));
+    }
+
     void runsTheAppImageItCameFrom() {
         QTemporaryDir dir;
         const QString image = dir.path() + "/SecOps.AppImage";

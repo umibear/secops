@@ -75,11 +75,38 @@ window.
 ```sh
 secops             # the briefing
 secops --offline   # what is stored, fetching nothing
+secops --fetch     # fetch what is due with no window, notify, and exit
+secops --status    # the threat level and unread counts, as JSON
 secops --install   # add this file to the app launcher; --uninstall removes it
 ```
 
 The database is `~/.local/share/secops/secops.db`. Nothing else is written, and
 nothing is sent anywhere but the requests to the sources above.
+
+## In the background
+
+SecOps notifies of a CVE newly added to CISA's catalog and of anything new that
+names a word on your watchlist, while its window is open but not the one in
+front. A checkbox in the filters turns that off.
+
+To hear of them with the window closed, turn on the timer that runs
+`secops --fetch` every half hour:
+
+```sh
+systemctl --user enable --now secops-fetch.timer
+```
+
+`cmake --install` and `--install` both put the timer where systemd finds it.
+A fetch keeps to the same intervals as the window, tells of what is new since
+the last one, and leaves the fetching to the window while one is open. A
+source's first answer, with its whole backlog, is never announced.
+
+`secops --status` prints what is waiting, for a bar or a script to show. The
+counts are of unread rows, as the window shows them:
+
+```json
+{"advisories":4,"exploited":5,"headlines":15,"level":"green","watched":1}
+```
 
 ## Install
 
@@ -94,9 +121,10 @@ chmod +x SecOps-*.AppImage
 ./SecOps-*.AppImage --install     # add it to the app launcher, with its icon
 ```
 
-`--install` writes a launcher entry under `~/.local/share` that runs the file
-where it is, so run it again after moving the file or downloading a newer one.
-`--uninstall` removes the entry.
+`--install` writes a launcher entry and the background timer's units under
+`~/.local/share`, all running the file where it is, so run it again after
+moving the file or downloading a newer one. `--uninstall` removes them; turn the
+timer off first if it is on.
 
 **Arch and Omarchy**: build from source as below; `cmake --install` puts it in
 the app launcher.
@@ -133,6 +161,8 @@ starts it on Debian and Fedora before publishing.
 - Omarchy, where it is developed.
 - Debian 12 and Fedora: every release's AppImage is started there before it is
   published.
+- Notifications against the notification specification, not yet on each
+  desktop's own service.
 
 It has not yet been run in a GNOME or KDE session. If you do, an issue saying
 what worked and what did not is welcome.

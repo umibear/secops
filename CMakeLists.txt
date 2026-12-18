@@ -28,7 +28,7 @@ target_link_libraries(secops PRIVATE secops_core)
 # the real Main.qml, and is registered, or ctest would pass without running it.
 enable_testing()
 foreach(test secops_tests store_tests parse_tests fetcher_tests rowmodel_tests backend_tests appearance_tests
-        launcher_tests)
+        launcher_tests notices_tests)
   add_executable(${test} tests/${test}.cpp src/resources.qrc)
   target_link_libraries(${test} PRIVATE secops_core Qt6::Test)
   add_test(NAME ${test} COMMAND ${test})
@@ -42,3 +42,9 @@ install(TARGETS secops RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES share/secops.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES share/secops.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
 install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/secops)
+# The background fetch, for `systemctl --user enable --now secops-fetch.timer`.
+install(FILES share/secops-fetch.timer DESTINATION ${CMAKE_INSTALL_DATADIR}/systemd/user)
+install(CODE "set(secops_source \"${CMAKE_SOURCE_DIR}\")
+set(secops_bindir \"${CMAKE_INSTALL_BINDIR}\")
+set(secops_datadir \"${CMAKE_INSTALL_DATADIR}\")")
+install(SCRIPT share/install-service.cmake)

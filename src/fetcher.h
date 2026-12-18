@@ -24,6 +24,8 @@ public:
 
     // The advisory ecosystems to ask GitHub for.
     static QStringList allEcosystems();
+    // The ones turned on until the user chooses.
+    static QStringList defaultEcosystems() { return {"composer", "npm"}; }
     void setEcosystems(const QStringList &ecosystems);
 
     // Starts every fetch that is due. A refresh the user asked for shortens a
@@ -39,6 +41,9 @@ public:
 signals:
     // Items of this kind were saved: news, oss, advisory, kev, ctf or intel.
     void saved(const QString &kind);
+    // These were not in the store before. A source's first answer, which
+    // brings its whole backlog, is not announced.
+    void arrived(const QList<Item> &items);
     void busyChanged();
     void problemsChanged();
 

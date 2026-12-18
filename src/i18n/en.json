@@ -11,6 +11,10 @@
     "one": "%Ln CVE",
     "other": "%Ln CVEs"
   },
+  "%Ln CVEs newly exploited in the wild": {
+    "one": "%Ln CVE newly exploited in the wild",
+    "other": "%Ln CVEs newly exploited in the wild"
+  },
   "%Ln KEV added this week": {
     "one": "%Ln KEV added this week",
     "other": "%Ln KEV added this week"
@@ -26,6 +30,10 @@
   "%Ln new in 24h": {
     "one": "%Ln new in 24h",
     "other": "%Ln new in 24h"
+  },
+  "%Ln new on your watchlist": {
+    "one": "%Ln new on your watchlist",
+    "other": "%Ln new on your watchlist"
   },
   "%Ln on your watchlist": {
     "one": "%Ln on your watchlist",
@@ -69,6 +77,7 @@
   "Move in the list": "Move in the list",
   "NEWS": "NEWS",
   "Nothing can be saved: %1": "Nothing can be saved: %1",
+  "Notify of new exploited CVEs and the watchlist": "Notify of new exploited CVEs and the watchlist",
   "Open in the browser": "Open in the browser",
   "Open, unfold a group, or show an exploited CVE": "Open, unfold a group, or show an exploited CVE",
   "PACKAGE ADVISORIES": "PACKAGE ADVISORIES",
@@ -84,10 +93,15 @@
   "UPCOMING CTFs": "UPCOMING CTFs",
   "VULNS": "VULNS",
   "WATCHED": "WATCHED",
+  "While the window is not in front": "While the window is not in front",
   "Your watchlist: its headlines always show, and every pane marks what names it": "Your watchlist: its headlines always show, and every pane marks what names it",
   "[%1 new/%2]": "[%1 new/%2]",
   "added %1": "added %1",
   "all fixed": "all fixed",
+  "and %Ln more": {
+    "one": "and %Ln more",
+    "other": "and %Ln more"
+  },
   "asking FIRST…": "asking FIRST…",
   "fetching…": "fetching…",
   "fixed in %1": "fixed in %1",

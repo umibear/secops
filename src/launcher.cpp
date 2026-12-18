@@ -18,6 +18,14 @@ QString iconPath(const QString &dataDirectory) {
     return dataDirectory + "/icons/hicolor/scalable/apps/secops.svg";
 }
 
+QString servicePath(const QString &dataDirectory) {
+    return dataDirectory + "/systemd/user/secops-fetch.service";
+}
+
+QString timerPath(const QString &dataDirectory) {
+    return dataDirectory + "/systemd/user/secops-fetch.timer";
+}
+
 QString write(const QString &path, const QByteArray &content) {
     if (!QDir().mkpath(QFileInfo(path).absolutePath()))
         return QString("Could not create %1").arg(QFileInfo(path).absolutePath());
@@ -60,6 +68,14 @@ QString Launcher::quoted(const QString &path) {
     return '"' + text + '"';
 }
 
+QString Launcher::unitQuoted(const QString &path) {
+    // systemd reads a percent sign and a dollar as its own, and both are
+    // written twice to mean themselves.
+    QString text = path;
+    text.replace('\\', "\\\\").replace('"', "\\\"").replace('%', "%%").replace('$', "$$");
+    return '"' + text + '"';
+}
+
 QString Launcher::install(const QString &dataDirectory, const QString &program) {
     if (dataDirectory.isEmpty())
         return "There is no data directory to install into";
@@ -69,7 +85,10 @@ QString Launcher::install(const QString &dataDirectory, const QString &program) 
 
     QFile packaged(":/secops.desktop");
     QFile icon(":/secops.svg");
-    if (!packaged.open(QIODevice::ReadOnly) || !icon.open(QIODevice::ReadOnly))
+    QFile service(":/secops-fetch.service.in");
+    QFile timer(":/secops-fetch.timer");
+    if (!packaged.open(QIODevice::ReadOnly) || !icon.open(QIODevice::ReadOnly) || !service.open(QIODevice::ReadOnly)
+        || !timer.open(QIODevice::ReadOnly))
         return "This build carries no launcher entry";
 
     // The packaged entry, running this file instead of a secops on PATH.
@@ -84,11 +103,18 @@ QString Launcher::install(const QString &dataDirectory, const QString &program) 
     }
     if (const QString problem = write(entryPath(dataDirectory), lines.join('\n').toUtf8() + '\n'); !problem.isEmpty())
         return problem;
-    return write(iconPath(dataDirectory), icon.readAll());
+    if (const QString problem = write(iconPath(dataDirectory), icon.readAll()); !problem.isEmpty())
+        return problem;
+    // The background fetch, running this file too. It is the user's to turn on.
+    const QByteArray unit = QString::fromUtf8(service.readAll()).replace("@SECOPS_EXEC@", unitQuoted(program)).toUtf8();
+    if (const QString problem = write(servicePath(dataDirectory), unit); !problem.isEmpty())
+        return problem;
+    return write(timerPath(dataDirectory), timer.readAll());
 }
 
 QString Launcher::uninstall(const QString &dataDirectory) {
-    for (const QString &path : {entryPath(dataDirectory), iconPath(dataDirectory)}) {
+    for (const QString &path : {entryPath(dataDirectory), iconPath(dataDirectory), servicePath(dataDirectory),
+                                timerPath(dataDirectory)}) {
         if (QFileInfo::exists(path) && !QFile::remove(path))
             return QString("Could not remove %1").arg(path);
     }

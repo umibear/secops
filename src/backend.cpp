@@ -124,11 +124,11 @@ int unread(const QList<Entry> &entries) {
 Backend::Backend(Store *store, Transport *transport, Clock clock, QObject *parent)
     : QObject(parent), m_store(store), m_transport(transport),
       m_clock(clock ? std::move(clock) : Clock([] { return QDateTime::currentSecsSinceEpoch(); })),
-      m_fetcher(store, transport, m_clock), m_open([](const QUrl &url) { QDesktopServices::openUrl(url); }) {
+      m_fetcher(store, transport, m_clock), m_announcer(store, &m_fetcher), m_open([](const QUrl &url) { QDesktopServices::openUrl(url); }) {
     m_now = m_clock();
     m_topics = m_store->list("topics", {"linux", "network", "web"});
     m_words = m_store->list("words");
-    m_ecosystems = m_store->list("ecosystems", {"composer", "npm"});
+    m_ecosystems = m_store->list("ecosystems", Fetcher::defaultEcosystems());
     m_allSeverities = m_store->value("allSeverities") == "1";
     m_fetcher.setEcosystems(m_ecosystems);
 
@@ -186,6 +186,7 @@ void Backend::setActive(bool active) {
     if (active == m_active)
         return;
     m_active = active;
+    m_announcer.setWatching(active);
     if (active) {
         m_now = m_clock();
         emit nowChanged();
@@ -198,6 +199,16 @@ void Backend::setActive(bool active) {
 
 RowModel *Backend::model(const QString &pane) {
     return pane == "news" ? &m_news : pane == "vulns" ? &m_vulns : pane == "kev" ? &m_kev : pane == "ctf" ? &m_ctf : nullptr;
+}
+
+void Backend::toggleNotify() {
+    m_announcer.setEnabled(!m_announcer.enabled());
+    emit filtersChanged();
+}
+
+void Backend::reload() {
+    for (const char *pane : {"news", "vulns", "kev", "ctf", "intel"})
+        rebuild(pane);
 }
 
 void Backend::rebuild(const QString &pane) {
@@ -663,17 +674,6 @@ void Backend::rebuildWatched() {
     rebuildNews();
     rebuildVulns();
     rebuildKev();
-}
-
-// One pattern for every word on the watchlist, each as a whole word in any
-// case. With no words it is one that matches nothing.
-QRegularExpression Backend::watchlist() const {
-    if (m_words.isEmpty())
-        return QRegularExpression("(?!)");
-    QStringList escaped;
-    for (const QString &word : m_words)
-        escaped << QRegularExpression::escape(word);
-    return QRegularExpression("\\b(?:" + escaped.join('|') + ")\\b", QRegularExpression::CaseInsensitiveOption);
 }
 
 void Backend::toggleEcosystem(const QString &ecosystem) {

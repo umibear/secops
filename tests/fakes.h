@@ -3,8 +3,12 @@
 #include <QDateTime>
 #include <QFile>
 #include <QHash>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QtTest>
 
+#include "notices.h"
 #include "transport.h"
 
 // A recorded answer from tests/fixtures.
@@ -16,6 +20,41 @@ inline QByteArray fixture(const QString &name) {
 inline qint64 utc(const QString &iso) {
     return QDateTime::fromString(iso, Qt::ISODate).toSecsSinceEpoch();
 }
+
+// CISA's catalog with more CVEs than the fixture has, each added on `date`.
+inline QByteArray kevWith(const QStringList &cves, const QString &vendor, const QString &product, const QString &date) {
+    QJsonObject catalog = QJsonDocument::fromJson(fixture("kev.json")).object();
+    QJsonArray entries = catalog.value("vulnerabilities").toArray();
+    for (const QString &cve : cves) {
+        entries.prepend(QJsonObject{
+            {"cveID", cve},
+            {"vendorProject", vendor},
+            {"product", product},
+            {"vulnerabilityName", vendor + ' ' + product + " Made-Up Vulnerability"},
+            {"dateAdded", date},
+            {"dueDate", "2027-01-08"},
+            {"knownRansomwareCampaignUse", "Unknown"},
+        });
+    }
+    catalog.insert("vulnerabilities", entries);
+    return QJsonDocument(catalog).toJson();
+}
+
+// A site's feed with one more headline on top, published at fixtureMorning()
+// less an hour.
+inline QByteArray feedWith(const QString &name, const QString &title, const QString &link) {
+    QByteArray feed = fixture(name);
+    const QByteArray item = "<item><title>" + title.toUtf8() + "</title><link>" + link.toUtf8()
+                            + "</link><pubDate>Fri, 18 Dec 2026 07:00:00 +0000</pubDate></item>\n";
+    return feed.insert(feed.indexOf("<item>"), item);
+}
+
+// Notices, kept to look at.
+class FakeNotices : public Notices {
+public:
+    QList<Notice> shown;
+    void show(const Notice &notice) override { shown << notice; }
+};
 
 // The morning after the fixtures were recorded: every item in them is past.
 inline qint64 fixtureMorning() {

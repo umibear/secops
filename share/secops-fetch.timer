@@ -1,0 +1,9 @@
+[Unit]
+Description=SecOps: fetch the security briefing every half hour
+
+[Timer]
+OnStartupSec=3min
+OnUnitActiveSec=30min
+
+[Install]
+WantedBy=timers.target

@@ -9,10 +9,12 @@
 #include <QVariantList>
 #include <functional>
 
+#include "announcer.h"
 #include "fetcher.h"
 #include "rowmodel.h"
 #include "store.h"
 #include "transport.h"
+#include "watch.h"
 
 // The briefing: what each list in the window shows, built from the store,
 // and everything the window can do to it.
@@ -36,6 +38,8 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantList ecosystemList READ ecosystemList CONSTANT)
     Q_PROPERTY(QStringList ecosystems READ ecosystems NOTIFY filtersChanged)
     Q_PROPERTY(bool allSeverities READ allSeverities NOTIFY filtersChanged)
+    // Whether the desktop is told of a new exploited CVE or watchlist match.
+    Q_PROPERTY(bool notify READ notify NOTIFY filtersChanged)
 
     Q_PROPERTY(int headlines READ headlines NOTIFY statusChanged)
     Q_PROPERTY(int headlinesShown READ headlinesShown NOTIFY statusChanged)
@@ -65,6 +69,11 @@ public:
     void start();
     // What opens a link: the desktop's browser, unless a test says otherwise.
     void setOpener(std::function<void(const QUrl &)> opener) { m_open = std::move(opener); }
+    // Where notices of what a fetch brought go while the window is not the
+    // one in front. None are sent until this is set.
+    void setNotices(Notices *notices) { m_announcer.setNotices(notices); }
+    // Builds every list from the store again, after something else wrote to it.
+    void reload();
 
     RowModel *news() { return &m_news; }
     RowModel *vulns() { return &m_vulns; }
@@ -86,6 +95,7 @@ public:
     QVariantList ecosystemList() const;
     QStringList ecosystems() const { return m_ecosystems; }
     bool allSeverities() const { return m_allSeverities; }
+    bool notify() const { return m_announcer.enabled(); }
 
     int headlines() const { return m_headlines; }
     int headlinesShown() const { return m_headlinesShown; }
@@ -130,6 +140,7 @@ public:
     Q_INVOKABLE void removeWord(const QString &word);
     Q_INVOKABLE void toggleEcosystem(const QString &ecosystem);
     Q_INVOKABLE void toggleAllSeverities();
+    Q_INVOKABLE void toggleNotify();
 
 signals:
     void activeChanged();
@@ -151,7 +162,7 @@ private:
     void rebuildCtf();
     void rebuildIntel();
     void rebuildWatched();
-    QRegularExpression watchlist() const;
+    QRegularExpression watchlist() const { return Watch::pattern(m_words); }
     void scheduleNextFetch();
     void buildDetail(const QString &cve);
     void askEpss(const QString &cve);
@@ -160,6 +171,7 @@ private:
     Transport *m_transport;
     Clock m_clock;
     Fetcher m_fetcher;
+    Announcer m_announcer;
     std::function<void(const QUrl &)> m_open;
     RowModel m_news, m_vulns, m_kev, m_ctf;
     QTimer m_minute, m_due;

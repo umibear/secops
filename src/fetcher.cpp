@@ -25,10 +25,19 @@ void Fetcher::keep(const QString &source, QList<Item> items, qint64 now) {
     // A date ahead of the clock would sit at the top of a list for good.
     for (Item &item : items)
         item.time = qMin(item.time, now);
-    m_store->save(items);
+    const QStringList added = m_store->save(items);
 
-    if (!m_store->value("filled:" + source).isEmpty())
+    if (!m_store->value("filled:" + source).isEmpty()) {
+        QList<Item> fresh;
+        for (const Item &item : std::as_const(items)) {
+            // Something old that a source lists late is no news.
+            if (added.contains(item.id) && item.time >= now - 7 * day)
+                fresh << item;
+        }
+        if (!fresh.isEmpty())
+            emit arrived(fresh);
         return;
+    }
     QStringList old;
     for (const Item &item : std::as_const(items)) {
         if (item.time < now - 7 * day)
