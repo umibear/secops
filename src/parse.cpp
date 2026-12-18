@@ -331,3 +331,15 @@ std::optional<QJsonObject> Parse::epss(const QByteArray &json, const QString &cv
     }
     return QJsonObject();
 }
+
+std::optional<QString> Parse::release(const QByteArray &json) {
+    const auto document = readJson(json);
+    if (!document)
+        return std::nullopt;
+    // Only what could be one of this app's versions is taken for one.
+    static const QRegularExpression version("^v?([0-9]{1,4}(?:\\.[0-9]{1,4}){1,3})$");
+    const QRegularExpressionMatch tag = version.match(document->object().value("tag_name").toString());
+    if (!tag.hasMatch())
+        return std::nullopt;
+    return tag.captured(1);
+}

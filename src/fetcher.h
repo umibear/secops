@@ -39,7 +39,8 @@ public:
     QStringList problems() const { return m_problems.values(); }
 
 signals:
-    // Items of this kind were saved: news, oss, advisory, kev, ctf or intel.
+    // Items of this kind were saved: news, oss, advisory, kev, ctf or intel;
+    // or "release", when the newest version's number was.
     void saved(const QString &kind);
     // These were not in the store before. A source's first answer, which
     // brings its whole backlog, is not announced.
@@ -55,6 +56,10 @@ private:
         int timeoutMs = 30000;
         // A source whose address never changes can be asked "anything new?".
         bool conditional = true;
+        // What may not be there yet: "not found" is then an answer, not a problem.
+        bool optional = false;
+        // Asked at its interval and no sooner, however often a refresh is asked for.
+        bool unhurried = false;
         std::function<QUrl(qint64 now)> url;
         QList<QPair<QByteArray, QByteArray>> headers;
         // Saves the body and says what kind it was, or nothing when the body

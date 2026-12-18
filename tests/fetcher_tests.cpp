@@ -22,9 +22,12 @@ private slots:
         QSignalSpy saved(&fetcher, &Fetcher::saved);
 
         fetcher.fetchDue();
-        // Five feeds, the list, one ecosystem, KEV, CTFs and three intel sources.
-        QCOMPARE(network.requests.size(), 12);
+        // Five feeds, the list, one ecosystem, KEV, CTFs and three intel
+        // sources, and whether a newer version is out: none is, which is no
+        // problem and nothing to save.
+        QCOMPARE(network.requests.size(), 13);
         QCOMPARE(saved.size(), 12);
+        QCOMPARE(store.value("release:latest"), QString());
         QVERIFY(!fetcher.busy());
         QCOMPARE(fetcher.problems(), QStringList());
 
@@ -82,14 +85,16 @@ private slots:
         fetcher.setEcosystems({});
 
         fetcher.fetchDue();
-        QCOMPARE(network.requests.size(), 11);
+        QCOMPARE(network.requests.size(), 12);
         network.requests.clear();
         now += 30;
         fetcher.fetchDue(true);
         QCOMPARE(network.requests.size(), 0);
         now += 30;
         fetcher.fetchDue(true);
+        // Everything but whether a newer version is out, which a day settles.
         QCOMPARE(network.requests.size(), 11);
+        QCOMPARE(network.asked("api.github.com/repos"), 0);
     }
 
     void asksOnlyForTheEcosystemsChosen() {
@@ -211,6 +216,39 @@ private slots:
         QCOMPARE(store.items("news").size(), 16);
     }
 
+    void asksOnceADayWhetherANewerVersionIsOut() {
+        QTemporaryDir dir;
+        Store store(dir.filePath("secops.db"));
+        FakeTransport network;
+        network.serveFixtures();
+        qint64 now = fixtureMorning();
+        Fetcher fetcher(&store, &network, [&] { return now; });
+        fetcher.setEcosystems({});
+        const QString releases = "api.github.com/repos/umibear/secops/releases/latest";
+
+        fetcher.fetchDue();
+        QCOMPARE(network.asked(releases), 1);
+        QCOMPARE(fetcher.problems(), QStringList());
+        now += 6 * 3600;
+        fetcher.fetchDue();
+        QCOMPARE(network.asked(releases), 1);
+
+        QSignalSpy saved(&fetcher, &Fetcher::saved);
+        network.answer(releases, fixture("release.json"));
+        now += 18 * 3600;
+        fetcher.fetchDue();
+        QCOMPARE(network.asked(releases), 2);
+        QCOMPARE(store.value("release:latest"), QString("0.2.0"));
+        QVERIFY(saved.contains(QVariantList{"release"}));
+
+        // An answer that is no release is said, and the last one known stays.
+        network.answer(releases, "<html>Sign in</html>");
+        now += 24 * 3600;
+        fetcher.fetchDue();
+        QVERIFY(fetcher.problems().contains("GitHub releases: the answer was not what it sends"));
+        QCOMPARE(store.value("release:latest"), QString("0.2.0"));
+    }
+
     void staysAwayFromASourceThatSaidToSlowDown() {
         QTemporaryDir dir;
         Store store(dir.filePath("secops.db"));
@@ -229,10 +267,10 @@ private slots:
         now += 59 * 60;
         network.requests.clear();
         fetcher.fetchDue(true);
-        QCOMPARE(network.asked("api.github.com"), 0);
+        QCOMPARE(network.asked("api.github.com/advisories"), 0);
         now += 60;
         fetcher.fetchDue(true);
-        QCOMPARE(network.asked("api.github.com"), 1);
+        QCOMPARE(network.asked("api.github.com/advisories"), 1);
     }
 
     void aDateAheadOfTheClockIsBroughtBack() {

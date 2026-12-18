@@ -795,6 +795,31 @@ private slots:
         QCOMPARE(copied.size(), 4);
     }
 
+    void saysWhenANewerVersionIsOut() {
+        QCoreApplication::setApplicationVersion("0.1.0");
+        Desk desk;
+        QCOMPARE(desk.backend->newer(), QString());
+
+        QSignalSpy changed(desk.backend.get(), &Backend::releaseChanged);
+        desk.network.answer("api.github.com/repos/umibear/secops/releases/latest", fixture("release.json"));
+        desk.now += 24 * 3600;
+        desk.backend->refresh();
+        QCOMPARE(changed.count(), 1);
+        QCOMPARE(desk.backend->newer(), QString("0.2.0"));
+        desk.backend->openRelease();
+        QCOMPARE(desk.opened.last(), QUrl("https://github.com/umibear/secops/releases/latest"));
+
+        // Once this is that version, or a later one, there is nothing to say.
+        QCoreApplication::setApplicationVersion("0.2.0");
+        QCOMPARE(desk.backend->newer(), QString());
+        QCoreApplication::setApplicationVersion("0.10.0");
+        QCOMPARE(desk.backend->newer(), QString());
+        QCoreApplication::setApplicationVersion("0.1.9");
+        desk.reopen();
+        QCOMPARE(desk.backend->newer(), QString("0.2.0"));
+        QCoreApplication::setApplicationVersion({});
+    }
+
     void aSearchLooksThroughEverything() {
         Desk desk;
         Backend &backend = *desk.backend;

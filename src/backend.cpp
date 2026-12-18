@@ -11,6 +11,7 @@
 #include <QRegularExpression>
 #include <QTimeZone>
 #include <QUrlQuery>
+#include <QVersionNumber>
 #include <algorithm>
 
 #include "parse.h"
@@ -137,6 +138,8 @@ Backend::Backend(Store *store, Transport *transport, Clock clock, QObject *paren
     m_fetcher.setEcosystems(m_ecosystems);
 
     connect(&m_fetcher, &Fetcher::saved, this, [this](const QString &kind) {
+        if (kind == "release")
+            emit releaseChanged();
         rebuild(kind == "oss" ? "news" : kind == "advisory" ? "vulns" : kind);
     });
     connect(&m_fetcher, &Fetcher::busyChanged, this, [this] {
@@ -280,6 +283,17 @@ void Backend::toggleNotify() {
 void Backend::reload() {
     for (const char *pane : {"news", "vulns", "kev", "ctf", "intel"})
         rebuild(pane);
+    emit releaseChanged();
+}
+
+QString Backend::newer() const {
+    const QString latest = m_store->value("release:latest");
+    const QVersionNumber running = QVersionNumber::fromString(QCoreApplication::applicationVersion());
+    return !running.isNull() && QVersionNumber::fromString(latest) > running ? latest : QString();
+}
+
+void Backend::openRelease() {
+    m_open(QUrl("https://github.com/umibear/secops/releases/latest"));
 }
 
 void Backend::rebuild(const QString &pane) {

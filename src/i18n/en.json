@@ -93,6 +93,7 @@
   "Return opens the link · C copies the CVE's id · Esc closes": "Return opens the link · C copies the CVE's id · Esc closes",
   "Search  /": "Search  /",
   "Search everything": "Search everything",
+  "SecOps %1 is out": "SecOps %1 is out",
   "Show everything about %1": "Show everything about %1",
   "Show everything about the row's CVE": "Show everything about the row's CVE",
   "Show only what is unread, or everything": "Show only what is unread, or everything",

@@ -272,6 +272,24 @@ private slots:
         QCOMPARE(plain->value("date").toString(), QString());
     }
 
+    void readsTheNewestReleasesVersion() {
+        QCOMPARE(Parse::release(fixture("release.json")), std::optional<QString>("0.2.0"));
+        QCOMPARE(Parse::release("{\"tag_name\":\"1.10.3\"}"), std::optional<QString>("1.10.3"));
+    }
+
+    void aReleaseOnABadDay() {
+        QVERIFY(!Parse::release(""));
+        QVERIFY(!Parse::release("<html><body>Sign in</body></html>"));
+        QVERIFY(!Parse::release("[]"));
+        QVERIFY(!Parse::release("{\"message\":\"Not Found\"}"));
+        // A tag is somebody's text: only a version's shape is one.
+        QVERIFY(!Parse::release("{\"tag_name\":\"nightly\"}"));
+        QVERIFY(!Parse::release("{\"tag_name\":\"v1.2.3; rm -rf\"}"));
+        QVERIFY(!Parse::release("{\"tag_name\":\"v1\"}"));
+        QVERIFY(!Parse::release("{\"tag_name\":12}"));
+        QVERIFY(!Parse::release(fixture("release.json").left(40)));
+    }
+
     void epssOnABadDay() {
         // FIRST leaves out a CVE it has no score for, and that is an answer.
         const auto none = Parse::epss("{\"status\":\"OK\",\"total\":0,\"data\":[]}", "CVE-2026-151754");

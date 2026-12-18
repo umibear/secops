@@ -41,4 +41,7 @@ std::optional<int> onlineBotnetServers(const QByteArray &json);
 // from 0 to 1; an empty object when FIRST has no score for it.
 std::optional<QJsonObject> epss(const QByteArray &json, const QString &cve);
 
+// The version of the newest release GitHub lists for the app, as "1.2.3".
+std::optional<QString> release(const QByteArray &json);
+
 } // namespace Parse

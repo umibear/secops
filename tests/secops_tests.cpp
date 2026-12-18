@@ -668,6 +668,24 @@ private slots:
         QTest::keyClick(window, Qt::Key_A, Qt::ShiftModifier);
         QCOMPARE(backend.unreadNews() + backend.unreadVulns() + backend.unreadKev(), 0);
 
+        // A newer version is said beside the keys, and a click opens its page.
+        auto *newer = item(root, "newer");
+        QVERIFY(!newer->isVisible());
+        QCoreApplication::setApplicationVersion("0.1.0");
+        store.setValue("release:latest", "0.2.0");
+        backend.reload();
+        // It gives way to a message while one is up, and is clicked where
+        // the layout has put it.
+        QVERIFY(!newer->isVisible());
+        window->setProperty("said", "");
+        QVERIFY(newer->isVisible());
+        QTRY_VERIFY(newer->x() > 100);
+        QCOMPARE(newer->property("text").toString(), QString("SecOps 0.2.0 is out"));
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, newer->mapToScene(QPointF(4, 4)).toPoint());
+        QCOMPARE(opened.last(), QUrl("https://github.com/umibear/secops/releases/latest"));
+        QCoreApplication::setApplicationVersion({});
+        backend.reload();
+
         // U leaves out what has been read, and says so where a list is then empty.
         QCOMPARE(backend.unreadKev(), 0);
         QTest::keyClick(window, Qt::Key_U);

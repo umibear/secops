@@ -191,6 +191,25 @@ Fetcher::Fetcher(Store *store, Transport *transport, Clock clock, QObject *paren
         return QString("intel");
     };
     add(feodo);
+
+    // Whether a newer SecOps is out, which nothing else tells someone who
+    // runs the AppImage. Before the first release there is none to find.
+    Source release;
+    release.id = "release";
+    release.name = "GitHub releases";
+    release.interval = day;
+    release.optional = true;
+    release.unhurried = true;
+    release.headers = {{"Accept", "application/vnd.github+json"}};
+    release.url = [](qint64) { return QUrl("https://api.github.com/repos/umibear/secops/releases/latest"); };
+    release.take = [this](const QByteArray &body, qint64) {
+        const auto version = Parse::release(body);
+        if (!version)
+            return QString();
+        m_store->setValue("release:latest", *version);
+        return QString("release");
+    };
+    add(release);
 }
 
 void Fetcher::add(Source source) {
@@ -230,7 +249,7 @@ bool Fetcher::enabled(const Source &source) const {
 qint64 Fetcher::wait(const Source &source, qint64 now, bool asked) const {
     const qint64 blocked = m_store->value("blocked:" + source.id).toLongLong() - now;
     const qint64 last = m_store->value("asked:" + source.id).toLongLong();
-    const qint64 turn = last + (asked ? qMin(minute, source.interval) : source.interval) - now;
+    const qint64 turn = last + (asked && !source.unhurried ? qMin(minute, source.interval) : source.interval) - now;
     return qMax<qint64>(0, qMax(blocked, turn));
 }
 
@@ -292,6 +311,8 @@ void Fetcher::finished(const Source &source, const Response &response) {
                 m_store->setValue("modified:" + parsers + ":" + source.id, QString::fromLatin1(response.lastModified));
             }
         }
+    } else if (response.status == 404 && source.optional) {
+        setProblem(source.id, {});
     } else if (response.status == 403 || response.status == 429) {
         // Told to slow down: not even a refresh the user asks for goes back
         // before the source's interval has passed.

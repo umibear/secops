@@ -59,6 +59,9 @@ class Backend : public QObject {
     Q_PROPERTY(QString portsDate READ portsDate NOTIFY intelChanged)
     Q_PROPERTY(int botnets READ botnets NOTIFY intelChanged)
 
+    // The version of a SecOps newer than this one, once one is out.
+    Q_PROPERTY(QString newer READ newer NOTIFY releaseChanged)
+
     // What is known about one CVE, while its details are open; empty otherwise.
     Q_PROPERTY(QVariantMap detail READ detail NOTIFY detailChanged)
 
@@ -117,6 +120,7 @@ public:
     QString portsDate() const { return m_portsDate; }
     int botnets() const { return m_botnets; }
     QVariantMap detail() const { return m_detail; }
+    QString newer() const;
 
     // A pane is "news", "vulns", "kev" or "ctf"; an index is a row of its list.
     // What Return does to a row: unfolds one that holds several, shows an
@@ -146,6 +150,8 @@ public:
     // The source's own page for a pane, "intel" included.
     Q_INVOKABLE void openSite(const QString &pane);
     Q_INVOKABLE void refresh();
+    // Opens the page the newest release is on.
+    Q_INVOKABLE void openRelease();
 
     Q_INVOKABLE void toggleTopic(const QString &topic);
     // The user's watchlist: vendors, products, anything. A headline with one
@@ -171,6 +177,7 @@ signals:
     void statusChanged();
     void intelChanged();
     void detailChanged();
+    void releaseChanged();
 
 private:
     RowModel *model(const QString &pane);

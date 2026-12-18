@@ -104,6 +104,8 @@ public:
         answer("isc.sans.edu/api/infocon", fixture("infocon.json"));
         answer("isc.sans.edu/api/topports/records/6/", fixture("ports.json"));
         answer("feodotracker.abuse.ch/downloads/ipblocklist.json", fixture("feodo.json"));
+        // Nothing has been released, as far as most tests know.
+        answer("api.github.com/repos/umibear/secops/releases/latest", "{\"message\":\"Not Found\"}", 404);
     }
 
     // How many requests went to addresses starting like this.

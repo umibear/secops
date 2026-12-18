@@ -66,6 +66,7 @@ SecOps again brings the open window forward instead of opening a second.
 | Intel | [SANS Internet Storm Center](https://isc.sans.edu) | every 30 to 60 minutes | CC BY-NC-SA 4.0. |
 | Intel | [Feodo Tracker](https://feodotracker.abuse.ch) by abuse.ch | hourly | CC0. |
 | CTFs | [CTFtime](https://ctftime.org) | every 3 hours | Its API. Each row opens the event there. |
+| A newer version | This repository's [releases](https://github.com/umibear/secops/releases) on GitHub | once a day | GitHub's API. The window says when a newer SecOps is out and opens its page; nothing is downloaded. |
 
 The data belongs to these sources, and SecOps is affiliated with none of them.
 No account or key is needed. Each copy of SecOps asks the sources itself, from

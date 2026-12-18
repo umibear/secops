@@ -573,6 +573,18 @@ ApplicationWindow {
                       run: function() { backend.markEverythingRead() } }
                 ]
             }
+            // A newer version, to click through to.
+            PlainLabel {
+                objectName: "newer"
+                Layout.alignment: Qt.AlignTop
+                visible: backend.newer !== "" && win.said === ""
+                text: qsTr("SecOps %1 is out").arg(backend.newer)
+                font.pixelSize: Math.round(11 * theme.textScale)
+                font.bold: true
+                color: theme.accent
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: backend.openRelease() }
+            }
             PlainLabel {
                 objectName: "said"
                 Layout.maximumWidth: Math.round(420 * theme.textScale)
