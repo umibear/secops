@@ -28,7 +28,7 @@ target_link_libraries(secops PRIVATE secops_core)
 # the real Main.qml, and is registered, or ctest would pass without running it.
 enable_testing()
 foreach(test secops_tests store_tests parse_tests fetcher_tests rowmodel_tests backend_tests appearance_tests
-        launcher_tests notices_tests)
+        launcher_tests notices_tests instance_tests)
   add_executable(${test} tests/${test}.cpp src/resources.qrc)
   target_link_libraries(${test} PRIVATE secops_core Qt6::Test)
   add_test(NAME ${test} COMMAND ${test})

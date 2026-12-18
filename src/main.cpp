@@ -20,6 +20,7 @@
 #include "appearance.h"
 #include "backend.h"
 #include "background.h"
+#include "instance.h"
 #include "launcher.h"
 #include "store.h"
 #include "theme.h"
@@ -109,6 +110,15 @@ int main(int argc, char *argv[]) {
         return 0;
     }
 
+    // One window a store: a second start brings the first forward and is
+    // done. A window drawn for a screenshot is nobody's second.
+    const bool looking = !qEnvironmentVariableIsEmpty("OMARCHY_LOOK_SCREENSHOT");
+    Instance instance(Instance::socketPath(Store::defaultPath()));
+    if (!looking && Instance::hand(Instance::socketPath(Store::defaultPath()), qEnvironmentVariable("XDG_ACTIVATION_TOKEN"))) {
+        QTextStream(stdout) << "SecOps is already open\n";
+        return 0;
+    }
+
     // Matches the window to secops.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon. The compiled-in copy covers
     // a run from build/, and needs qt6-svg's icon engine.
@@ -154,7 +164,6 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("backend", &backend);
     // The window comes back as it was left. One drawn for a screenshot is
     // sized by whoever asked for it, and leaves nothing behind.
-    const bool looking = !qEnvironmentVariableIsEmpty("OMARCHY_LOOK_SCREENSHOT");
     if (!looking)
         engine.setInitialProperties(WindowState::initial(&store));
     engine.load(QUrl("qrc:/Main.qml"));
@@ -163,6 +172,18 @@ int main(int argc, char *argv[]) {
     if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst()); window && !looking) {
         auto *state = new WindowState(&store, window, window);
         QObject::connect(&app, &QCoreApplication::aboutToQuit, state, &WindowState::save);
+        // On Wayland a window may only come forward with a token from
+        // whatever the user just did, which the second start was given and
+        // Qt looks for in the environment.
+        QObject::connect(&instance, &Instance::asked, window, [window](const QString &token) {
+            if (!token.isEmpty())
+                qputenv("XDG_ACTIVATION_TOKEN", token.toUtf8());
+            if (window->visibility() == QWindow::Minimized)
+                window->showNormal();
+            window->raise();
+            window->requestActivate();
+        });
+        instance.listen();
     }
     if (!arguments.isSet(offline))
         backend.start();
