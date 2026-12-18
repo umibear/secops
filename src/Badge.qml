@@ -17,7 +17,7 @@ Rectangle {
         anchors.centerIn: parent
         text: badge.text
         textFormat: Text.PlainText
-        font.pixelSize: 10
+        font.pixelSize: Math.round(10 * theme.textScale)
         font.bold: true
         color: theme.background
     }

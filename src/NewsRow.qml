@@ -15,13 +15,13 @@ RowFrame {
         Label {
             text: frame.row.child ? "└" : frame.row.read ? "·" : "●"
             color: frame.row.child ? theme.colors.muted : theme.accent
-            font.pixelSize: 11
+            font.pixelSize: Math.round(11 * theme.textScale)
         }
         PlainLabel {
             visible: !frame.row.child
             text: frame.row.src || ""
             color: theme.colors[frame.row.tint] || theme.foreground
-            font.pixelSize: 11
+            font.pixelSize: Math.round(11 * theme.textScale)
             font.bold: true
         }
         Badge {
@@ -32,13 +32,13 @@ RowFrame {
         Label {
             text: Format.span(backend.now - frame.row.t)
             color: theme.colors.muted
-            font.pixelSize: 11
+            font.pixelSize: Math.round(11 * theme.textScale)
         }
         Label {
             visible: (frame.row.replies || 0) > 0
             text: qsTr("+%Ln replies", "", frame.row.replies || 0)
             color: theme.colors.muted
-            font.pixelSize: 11
+            font.pixelSize: Math.round(11 * theme.textScale)
         }
         Item { Layout.fillWidth: true }
         Label {
@@ -48,7 +48,7 @@ RowFrame {
                     ? qsTr("[%1 new/%2]").arg(frame.row.unread).arg(frame.row.count)
                     : "[+" + frame.row.count + "]"
             color: theme.accent
-            font.pixelSize: 11
+            font.pixelSize: Math.round(11 * theme.textScale)
             font.bold: true
         }
     }

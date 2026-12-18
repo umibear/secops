@@ -14,7 +14,7 @@ ApplicationWindow {
     title: "SecOps"
     color: theme.background
     font.family: "monospace"
-    font.pixelSize: 13
+    font.pixelSize: Math.round(13 * theme.textScale)
 
     Material.theme: theme.light ? Material.Light : Material.Dark
     Material.accent: theme.accent
@@ -24,7 +24,8 @@ ApplicationWindow {
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
     // Wide enough for every pane at once; narrower, one pane shows and the
     // tabs pick which.
-    readonly property bool wide: width >= 1100
+    // Three columns need room for their text, and larger text needs more.
+    readonly property bool wide: width >= 1100 * theme.textScale
     // The pane the keyboard is in.
     property string pane: "news"
     readonly property var panes: ["news", "vulns", "kev", "intel", "ctf"]
@@ -139,7 +140,7 @@ ApplicationWindow {
                               + qsTr("%Ln KEV added this week", "", backend.kevWeek) + " · "
                               + qsTr("%1 in the catalog").arg(win.number(backend.kevTotal, translator.language))
                               + (backend.busy ? " · " + qsTr("updating…") : "")
-                        font.pixelSize: 11
+                        font.pixelSize: Math.round(11 * theme.textScale)
                         color: theme.colors.muted
                         elide: Text.ElideRight
                     }
@@ -153,7 +154,7 @@ ApplicationWindow {
                 TextField {
                     id: searchField
                     objectName: "search"
-                    Layout.preferredWidth: 260
+                    Layout.preferredWidth: Math.round(260 * theme.textScale)
                     placeholderText: qsTr("Search  /")
                     Material.roundedScale: theme.radius
                     onTextChanged: backend.search = text
@@ -207,7 +208,7 @@ ApplicationWindow {
                             text: tab.modelData.unread > 0 ? tab.modelData.label + " " + tab.modelData.unread
                                                            : tab.modelData.label
                             font.bold: tab.on
-                            font.pixelSize: 12
+                            font.pixelSize: Math.round(12 * theme.textScale)
                             color: tab.on ? theme.accentForeground : theme.colors.muted
                         }
                         TapHandler { onTapped: win.pane = tab.modelData.pane }
@@ -441,7 +442,7 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             text: backend.ports.length > 0 ? qsTr("most attacked ports on %1").arg(backend.portsDate)
                                                            : qsTr("no port ranks yet")
-                            font.pixelSize: 11
+                            font.pixelSize: Math.round(11 * theme.textScale)
                             color: theme.colors.muted
                             elide: Text.ElideRight
                         }
@@ -454,7 +455,7 @@ ApplicationWindow {
                                 spacing: 8
 
                                 Label {
-                                    Layout.preferredWidth: 48
+                                    Layout.preferredWidth: Math.round(48 * theme.textScale)
                                     horizontalAlignment: Text.AlignRight
                                     text: bar.modelData.port
                                     font.bold: true
@@ -473,10 +474,10 @@ ApplicationWindow {
                                     }
                                 }
                                 Label {
-                                    Layout.preferredWidth: 44
+                                    Layout.preferredWidth: Math.round(44 * theme.textScale)
                                     horizontalAlignment: Text.AlignRight
                                     text: Format.compact(bar.modelData.records)
-                                    font.pixelSize: 11
+                                    font.pixelSize: Math.round(11 * theme.textScale)
                                     color: theme.colors.muted
                                 }
                             }
@@ -492,7 +493,7 @@ ApplicationWindow {
                 visible: backend.problems.length > 0
                 text: backend.problems.join(" · ")
                 textFormat: Text.PlainText
-                font.pixelSize: 11
+                font.pixelSize: Math.round(11 * theme.textScale)
                 color: theme.colors.red
                 elide: Text.ElideRight
             }
@@ -528,7 +529,7 @@ ApplicationWindow {
             LayoutMirroring.enabled: win.rightToLeft
             LayoutMirroring.childrenInherit: true
 
-            Label { text: qsTr("Headlines on these topics"); color: theme.colors.muted; font.pixelSize: 11 }
+            Label { text: qsTr("Headlines on these topics"); color: theme.colors.muted; font.pixelSize: Math.round(11 * theme.textScale) }
             Flow {
                 Layout.fillWidth: true
                 spacing: 4
@@ -544,7 +545,7 @@ ApplicationWindow {
                 }
             }
 
-            Label { text: qsTr("And with these words"); color: theme.colors.muted; font.pixelSize: 11 }
+            Label { text: qsTr("And with these words"); color: theme.colors.muted; font.pixelSize: Math.round(11 * theme.textScale) }
             Flow {
                 Layout.fillWidth: true
                 visible: backend.words.length > 0
@@ -571,7 +572,7 @@ ApplicationWindow {
                 onAccepted: if (text.trim() !== "" && backend.addWord(text)) text = ""
             }
 
-            Label { text: qsTr("Advisories for these ecosystems"); color: theme.colors.muted; font.pixelSize: 11 }
+            Label { text: qsTr("Advisories for these ecosystems"); color: theme.colors.muted; font.pixelSize: Math.round(11 * theme.textScale) }
             Flow {
                 Layout.fillWidth: true
                 spacing: 4
@@ -634,7 +635,7 @@ ApplicationWindow {
                     spacing: 24
 
                     Label {
-                        Layout.preferredWidth: 150
+                        Layout.preferredWidth: Math.round(150 * theme.textScale)
                         text: modelData.keys
                         color: theme.accent
                         font.bold: true

@@ -182,13 +182,21 @@ Theme::Palette Theme::readThemeColors(const QString &path) {
 
 void Theme::follow(Appearance *desktop) {
     m_desktop = desktop;
-    // The desktop only decides while there is no Omarchy theme.
+    m_textScale = desktop->textScale();
+    // The desktop decides the colors only while there is no Omarchy theme,
+    // and the text size always.
     connect(desktop, &Appearance::changed, this, [this] {
-        if (m_colors.isEmpty())
+        const qreal scale = m_desktop->textScale();
+        if (m_colors.isEmpty() || !qFuzzyCompare(scale, m_textScale)) {
+            m_textScale = scale;
             emit changed();
+        }
     });
-    if (m_colors.isEmpty())
-        emit changed();
+    emit changed();
+}
+
+qreal Theme::textScale() const {
+    return m_textScale;
 }
 
 bool Theme::light() const {

@@ -25,7 +25,7 @@ Rectangle {
         Label {
             Layout.fillWidth: true
             text: stat.label
-            font.pixelSize: 10
+            font.pixelSize: Math.round(10 * theme.textScale)
             color: theme.colors.muted
             elide: Text.ElideRight
         }
@@ -33,7 +33,7 @@ Rectangle {
             Layout.fillWidth: true
             text: stat.value
             textFormat: Text.PlainText
-            font.pixelSize: 17
+            font.pixelSize: Math.round(17 * theme.textScale)
             font.bold: true
             color: stat.tint
             elide: Text.ElideRight

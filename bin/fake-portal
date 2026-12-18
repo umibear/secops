@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # A stand-in for the desktop's settings portal, for looking at SecOps as another
-# desktop would show it: bin/fake-portal <0|1|2> [red green blue]
-# 0 is no preference, 1 dark, 2 light; the accent's parts run from 0 to 1.
+# desktop would show it: bin/fake-portal <0|1|2> [red green blue] [text scale]
+# 0 is no preference, 1 dark, 2 light; the accent's parts run from 0 to 1, and
+# "-" three times stands for no accent; the text scale is GNOME's, 1 being usual.
 # Run it on a session bus of its own, never the desktop's:
 #
 #   dbus-run-session -- bash -c 'bin/fake-portal 2 0.2 0.5 0.9 & sleep 1;
@@ -10,7 +11,8 @@ import sys
 from gi.repository import Gio, GLib
 
 scheme = int(sys.argv[1])
-accent = tuple(float(v) for v in sys.argv[2:5]) if len(sys.argv) >= 5 else None
+accent = tuple(float(v) for v in sys.argv[2:5]) if len(sys.argv) >= 5 and sys.argv[2] != "-" else None
+scale = float(sys.argv[5]) if len(sys.argv) >= 6 else None
 xml = """<node><interface name='org.freedesktop.portal.Settings'>
 <method name='ReadOne'><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='v' direction='out'/></method>
 <signal name='SettingChanged'><arg type='s'/><arg type='s'/><arg type='v'/></signal>
@@ -22,6 +24,8 @@ def call(conn, sender, path, iface, method, params, invocation):
         invocation.return_value(GLib.Variant("(v)", (GLib.Variant("u", scheme),)))
     elif group == "org.freedesktop.appearance" and key == "accent-color" and accent:
         invocation.return_value(GLib.Variant("(v)", (GLib.Variant("(ddd)", accent),)))
+    elif group == "org.gnome.desktop.interface" and key == "text-scaling-factor" and scale:
+        invocation.return_value(GLib.Variant("(v)", (GLib.Variant("d", scale),)))
     else:
         invocation.return_dbus_error("org.freedesktop.portal.Error.NotFound", "Requested setting not found")
 

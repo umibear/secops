@@ -24,6 +24,7 @@ class Theme : public QObject {
     Q_PROPERTY(QVariantMap colors READ colors NOTIFY changed)
     Q_PROPERTY(bool light READ light NOTIFY changed)
     Q_PROPERTY(int radius READ radius NOTIFY changed)
+    Q_PROPERTY(qreal textScale READ textScale NOTIFY changed)
 
 public:
     // Tests pass a temp directory, a fake hyprctl, and their own event socket.
@@ -41,6 +42,8 @@ public:
     QVariantMap colors() const;
     bool light() const;
     int radius() const { return m_radius; }
+    // How large the desktop's text is set, 1 being the usual size.
+    qreal textScale() const;
 
     struct Palette {
         QHash<QString, QColor> colors;
@@ -58,6 +61,7 @@ private:
 
     QString m_directory;
     Appearance *m_desktop = nullptr;
+    qreal m_textScale = 1;
     QHash<QString, QColor> m_colors;
     bool m_light = false;
     QFileSystemWatcher m_watcher;

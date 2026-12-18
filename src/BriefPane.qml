@@ -45,7 +45,7 @@ Item {
             Label {
                 visible: text !== ""
                 text: pane.note
-                font.pixelSize: 11
+                font.pixelSize: Math.round(11 * theme.textScale)
                 color: theme.colors.muted
             }
         }

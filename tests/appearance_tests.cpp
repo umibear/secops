@@ -39,12 +39,16 @@ public:
     uint scheme = 0;
     bool hasAccent = false;
     Rgb accent;
+    // What GNOME's text scaling is set to, as any type a desktop might send.
+    QVariant textScale;
 
     QVariant setting(const QString &group, const QString &key) {
         if (group == "org.freedesktop.appearance" && key == "color-scheme")
             return scheme;
         if (group == "org.freedesktop.appearance" && key == "accent-color" && hasAccent)
             return QVariant::fromValue(accent);
+        if (group == "org.gnome.desktop.interface" && key == "text-scaling-factor" && textScale.isValid())
+            return textScale;
         sendErrorReply("org.freedesktop.portal.Error.NotFound", "Requested setting not found");
         return {};
     }
@@ -58,6 +62,11 @@ public:
         hasAccent = true;
         accent = value;
         emit SettingChanged("org.freedesktop.appearance", "accent-color", QDBusVariant(QVariant::fromValue(value)));
+    }
+
+    void setTextScale(const QVariant &value) {
+        textScale = value;
+        emit SettingChanged("org.gnome.desktop.interface", "text-scaling-factor", QDBusVariant(value));
     }
 
 public slots:
@@ -201,6 +210,42 @@ private slots:
         QTRY_COMPARE(theme.accent().hslHue(), QColor("blue").hslHue());
         QVERIFY(!theme.light());
         QVERIFY(theme.accent().lightnessF() > QColor::fromRgbF(0, 0, .3f).lightnessF());
+    }
+
+    void followsTheDesktopsTextSize() {
+        Portal portal;
+        portal.textScale = 1.25;
+        serve(&portal);
+        Appearance desktop(m_service);
+        QCOMPARE(desktop.textScale(), 1.0);
+        QTRY_COMPARE(desktop.textScale(), 1.25);
+
+        // The theme hands it on, Omarchy theme or not, and says when it changes.
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("theme"));
+        QFile colors(dir.path() + "/theme/colors.toml");
+        QVERIFY(colors.open(QIODevice::WriteOnly));
+        colors.write("accent = \"#112233\"\n");
+        colors.close();
+        Theme theme(dir.path());
+        QCOMPARE(theme.textScale(), 1.0);
+        theme.follow(&desktop);
+        QCOMPARE(theme.textScale(), 1.25);
+        QSignalSpy changed(&theme, &Theme::changed);
+        portal.setTextScale(1.5);
+        QTRY_COMPARE(theme.textScale(), 1.5);
+        QCOMPARE(changed.size(), 1);
+
+        // A factor no desktop would mean, or no number at all, is the usual size.
+        portal.setTextScale(40.0);
+        QTRY_COMPARE(desktop.textScale(), 1.0);
+        portal.setTextScale(2.0);
+        QTRY_COMPARE(desktop.textScale(), 2.0);
+        portal.setTextScale(QString("large"));
+        QTRY_COMPARE(desktop.textScale(), 1.0);
+        portal.setTextScale(0.0);
+        QTest::qWait(100);
+        QCOMPARE(desktop.textScale(), 1.0);
     }
 
     void anOmarchyThemeWinsOverTheDesktop() {

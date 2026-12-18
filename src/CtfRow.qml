@@ -18,19 +18,19 @@ RowFrame {
         spacing: 12
 
         ColumnLayout {
-            Layout.preferredWidth: 60
+            Layout.preferredWidth: Math.round(60 * theme.textScale)
             spacing: 0
 
             Label {
                 text: frame.live ? qsTr("LIVE") : frame.day
                 color: frame.live ? theme.colors.green : theme.accent
-                font.pixelSize: 12
+                font.pixelSize: Math.round(12 * theme.textScale)
                 font.bold: true
             }
             Label {
                 text: frame.live ? qsTr("now") : frame.hour
                 color: theme.colors.muted
-                font.pixelSize: 11
+                font.pixelSize: Math.round(11 * theme.textScale)
             }
         }
         ColumnLayout {
@@ -46,14 +46,14 @@ RowFrame {
                 text: frame.row.format.toLowerCase() + " · " + (frame.row.onsite ? qsTr("onsite") : qsTr("online"))
                       + (frame.row.weight > 0 ? " · w" + frame.row.weight.toFixed(1) : "")
                 color: theme.colors.muted
-                font.pixelSize: 11
+                font.pixelSize: Math.round(11 * theme.textScale)
             }
         }
         Label {
             visible: !frame.live
             text: qsTr("in %1").arg(Format.span(frame.row.t - backend.now))
             color: theme.colors.muted
-            font.pixelSize: 11
+            font.pixelSize: Math.round(11 * theme.textScale)
         }
     }
 }

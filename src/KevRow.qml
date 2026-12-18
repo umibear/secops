@@ -14,7 +14,7 @@ RowFrame {
         Label {
             text: frame.row.read ? "·" : "●"
             color: theme.accent
-            font.pixelSize: 11
+            font.pixelSize: Math.round(11 * theme.textScale)
         }
         PlainLabel {
             text: frame.row.cve
@@ -30,7 +30,7 @@ RowFrame {
         Label {
             text: "+" + Format.span(backend.now - frame.row.t)
             color: theme.colors.muted
-            font.pixelSize: 11
+            font.pixelSize: Math.round(11 * theme.textScale)
         }
     }
     PlainLabel {
@@ -42,6 +42,6 @@ RowFrame {
         // The date first: it is what a long name would push off the line.
         text: frame.row.due !== "" ? qsTr("patch by %1").arg(frame.row.due) + " · " + frame.row.flaw : frame.row.flaw
         color: theme.colors.muted
-        font.pixelSize: 11
+        font.pixelSize: Math.round(11 * theme.textScale)
     }
 }

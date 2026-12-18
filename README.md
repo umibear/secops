@@ -94,6 +94,9 @@ dark and the accent color from the settings portal (GNOME, KDE and the rest
 answer it), and the system's language and formats. With neither, it is dark
 with a yellow accent, in English.
 
+Its text follows the desktop's text size on both: `omarchy display text size` on
+Omarchy, the text scaling setting on GNOME and the desktops that share it.
+
 ## Build
 
 SecOps is C++ and Qt Quick, built with CMake. It needs Qt 6.5 or later (base,

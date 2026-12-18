@@ -23,7 +23,7 @@ Rectangle {
         anchors.centerIn: parent
         text: !chip.flag ? chip.label : (chip.on ? "[x] " : "[ ] ") + chip.label
         textFormat: Text.PlainText
-        font.pixelSize: 11
+        font.pixelSize: Math.round(11 * theme.textScale)
         font.bold: chip.on
         color: chip.on ? chip.tint : theme.colors.muted
     }

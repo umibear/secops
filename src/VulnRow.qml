@@ -16,7 +16,7 @@ RowFrame {
         Label {
             text: frame.row.child ? "└" : frame.row.read ? "·" : "●"
             color: frame.row.child ? theme.colors.muted : theme.accent
-            font.pixelSize: 11
+            font.pixelSize: Math.round(11 * theme.textScale)
         }
         Badge {
             text: (frame.row.sev || "?").toUpperCase()
@@ -26,7 +26,7 @@ RowFrame {
             visible: !frame.row.child
             text: frame.row.eco || ""
             color: theme.accent
-            font.pixelSize: 11
+            font.pixelSize: Math.round(11 * theme.textScale)
             font.bold: true
         }
         PlainLabel {
@@ -37,7 +37,7 @@ RowFrame {
         Label {
             text: Format.span(backend.now - frame.row.t)
             color: theme.colors.muted
-            font.pixelSize: 11
+            font.pixelSize: Math.round(11 * theme.textScale)
         }
         Label {
             visible: frame.row.group
@@ -46,7 +46,7 @@ RowFrame {
                     ? qsTr("[%1 new/%2]").arg(frame.row.unread).arg(frame.row.count)
                     : "[+" + frame.row.count + "]"
             color: theme.accent
-            font.pixelSize: 11
+            font.pixelSize: Math.round(11 * theme.textScale)
             font.bold: true
         }
     }
@@ -62,7 +62,7 @@ RowFrame {
     // The folded row says how its advisories stand; a single one, its fix.
     PlainLabel {
         Layout.fillWidth: true
-        font.pixelSize: 11
+        font.pixelSize: Math.round(11 * theme.textScale)
         color: (frame.row.group ? frame.row.unfixed > 0 : frame.row.fixed === "") ? theme.colors.red : theme.colors.muted
         text: frame.row.group
             ? qsTr("%Ln advisories", "", frame.row.count) + " · "
