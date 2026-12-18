@@ -39,7 +39,7 @@ int main(int argc, char *argv[]) {
 
     QGuiApplication app(argc, argv);
     app.setApplicationName("secops");
-    app.setApplicationVersion("0.1.1");
+    app.setApplicationVersion("0.1.2");
 
     QCommandLineParser arguments;
     arguments.setApplicationDescription("A security briefing: news, advisories, exploited CVEs, threat intel and CTFs.");
