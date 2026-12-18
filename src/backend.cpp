@@ -459,10 +459,7 @@ void Backend::rebuildNews() {
     for (const QString &topic : std::as_const(m_topics))
         words << topicWords().value(topic);
     if (!searching && !words.isEmpty()) {
-        QStringList escaped;
-        for (const QString &word : std::as_const(words))
-            escaped << QRegularExpression::escape(word);
-        const QRegularExpression wanted("\\b(?:" + escaped.join('|') + ")\\b");
+        const QRegularExpression wanted = Watch::pattern(words);
         entries.removeIf([&](const Entry &entry) {
             return entry.row.value("kind") != "oss" && !entry.row.value("own").toBool()
                    && !wanted.match(entry.text).hasMatch();

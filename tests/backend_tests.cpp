@@ -477,6 +477,24 @@ private slots:
         desk.store.save({advisory, headline, other, thread});
     }
 
+    void aWatchedWordIsAWordOfItsOwn() {
+        const QRegularExpression ssh = Watch::pattern({"ssh", "big-ip"});
+        QVERIFY(ssh.match("A flaw in SSH servers").hasMatch());
+        QVERIFY(ssh.match("F5 BIG-IP, again").hasMatch());
+        QVERIFY(!ssh.match("OpenSSH 10.3 released").hasMatch());
+        QVERIFY(!ssh.match("libssh2 and ssh_config").hasMatch());
+
+        // One that starts or ends with a dot or a dash stands alone too.
+        const QRegularExpression dotted = Watch::pattern({".net", "c-"});
+        QVERIFY(dotted.match("A .NET flaw is exploited").hasMatch());
+        QVERIFY(dotted.match(".net runtime update").hasMatch());
+        QVERIFY(dotted.match("Patches for ASP.NET").hasMatch());
+        QVERIFY(dotted.match("Objective C- at last").hasMatch());
+        QVERIFY(!dotted.match("a .network of routers").hasMatch());
+
+        QVERIFY(!Watch::pattern({}).match("anything").hasMatch());
+    }
+
     void marksWhatIsOnTheWatchlist() {
         Desk desk;
         Backend &backend = *desk.backend;
