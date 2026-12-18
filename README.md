@@ -44,6 +44,7 @@ shows every pane at once; a narrow one shows one pane with tabs.
 | `U` | Show only what is unread, or everything |
 | `/` | Search everything |
 | `F` | Choose topics, your watchlist and ecosystems |
+| `S` | Choose the sites, and add feeds of your own |
 | `R` | Fetch what is new |
 | `?` | Show or hide the shortcuts |
 | `Q` | Quit |
@@ -60,6 +61,7 @@ SecOps again brings the open window forward instead of opening a second.
 |---|---|---|---|
 | Headlines | [The Hacker News](https://thehackernews.com), [Krebs on Security](https://krebsonsecurity.com), [Dark Reading](https://www.darkreading.com), [The Record](https://therecord.media), [Security Affairs](https://securityaffairs.com) | every 30 minutes | Their public RSS feeds. SecOps shows the headline and opens the article on the site. |
 | Headlines | [oss-security](https://seclists.org/oss-sec/) | every 30 minutes | The list's RSS feed at seclists.org. |
+| Headlines | Feeds you add yourself | every 30 minutes | Yours to choose: any RSS or Atom feed. SecOps asks it from your machine, shows its headlines and opens the articles on their site. |
 | Advisories | [GitHub Advisory Database](https://github.com/advisories) | hourly, per ecosystem turned on | CC BY 4.0. Each row opens its record there. |
 | Exploited | [CISA Known Exploited Vulnerabilities](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | hourly | CC0. SecOps is not endorsed by CISA. |
 | A CVE's details | [EPSS](https://www.first.org/epss) by FIRST | when a CVE's details are opened, once a day per CVE | Free to use, with attribution. See EPSS at https://www.first.org/epss. |

@@ -33,7 +33,7 @@ QString Background::lockPath() {
 
 QStringList Background::fetch(Store *store, Transport *transport, Notices *notices, Clock clock) {
     Fetcher fetcher(store, transport, orNow(std::move(clock)));
-    fetcher.setEcosystems(store->list("ecosystems", Fetcher::defaultEcosystems()));
+    fetcher.readSettings();
     Announcer announcer(store, &fetcher);
     announcer.setNotices(notices);
 

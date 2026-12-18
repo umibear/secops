@@ -22,6 +22,25 @@ class Fetcher : public QObject {
 public:
     Fetcher(Store *store, Transport *transport, Clock clock, QObject *parent = nullptr);
 
+    // A site whose headlines are read: one the app comes with, or one the
+    // user added.
+    struct Feed {
+        QString id;   // what its settings and its fetches go by
+        QString code; // what its rows are labelled with: THN, VENDOR
+        QString name;
+        QString url;
+    };
+    // The ones the app comes with, the mailing list among them.
+    static QList<Feed> builtIn();
+    // What a feed at this address is called: its id from the whole address,
+    // its name and code from the host.
+    static Feed custom(const QString &url);
+    // The user's own feeds, by address, and the built-in ones turned off, by id.
+    void setFeeds(const QStringList &urls);
+    void setOff(const QStringList &ids);
+    // Takes all of the above, and the ecosystems, from the store.
+    void readSettings();
+
     // The advisory ecosystems to ask GitHub for.
     static QStringList allEcosystems();
     // The ones turned on until the user chooses.
@@ -80,7 +99,7 @@ private:
     Transport *m_transport;
     Clock m_clock;
     QList<Source> m_sources;
-    QStringList m_ecosystems;
+    QStringList m_ecosystems, m_off;
     QSet<QString> m_inFlight;
     QMap<QString, QString> m_problems;
 };

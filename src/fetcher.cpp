@@ -2,9 +2,11 @@
 
 #include <QDate>
 #include <QDateTime>
+#include <QCryptographicHash>
 #include <QJsonDocument>
 #include <QTimeZone>
 #include <QUrlQuery>
+#include <algorithm>
 
 #include "parse.h"
 
@@ -49,11 +51,9 @@ void Fetcher::keep(const QString &source, QList<Item> items, qint64 now) {
 
 Fetcher::Fetcher(Store *store, Transport *transport, Clock clock, QObject *parent)
     : QObject(parent), m_store(store), m_transport(transport), m_clock(std::move(clock)) {
-    addFeed("thn", "THN", "The Hacker News", "https://feeds.feedburner.com/TheHackersNews");
-    addFeed("krebs", "KREBS", "Krebs on Security", "https://krebsonsecurity.com/feed/");
-    addFeed("dr", "DARKREAD", "Dark Reading", "https://www.darkreading.com/rss.xml");
-    addFeed("rec", "RECORD", "The Record", "https://therecord.media/feed");
-    addFeed("sa", "SECAFF", "Security Affairs", "https://securityaffairs.com/feed");
+    for (const Feed &feed : builtIn())
+        if (feed.id != "oss")
+            addFeed(feed.id, feed.code, feed.name, feed.url);
 
     // The list's feed holds its last 15 posts, about a day's, so every post
     // is kept here and the threads are put together from the store.
@@ -233,6 +233,71 @@ void Fetcher::addFeed(const QString &id, const QString &code, const QString &nam
     add(feed);
 }
 
+QList<Fetcher::Feed> Fetcher::builtIn() {
+    return {
+        {"thn", "THN", "The Hacker News", "https://feeds.feedburner.com/TheHackersNews"},
+        {"krebs", "KREBS", "Krebs on Security", "https://krebsonsecurity.com/feed/"},
+        {"dr", "DARKREAD", "Dark Reading", "https://www.darkreading.com/rss.xml"},
+        {"rec", "RECORD", "The Record", "https://therecord.media/feed"},
+        {"sa", "SECAFF", "Security Affairs", "https://securityaffairs.com/feed"},
+        {"oss", "OSS-SEC", "oss-security", "https://seclists.org/rss/oss-sec.rss"},
+    };
+}
+
+Fetcher::Feed Fetcher::custom(const QString &address) {
+    const QUrl url(address);
+    const QString host = url.host().toLower();
+    // blog.vendor.example is VENDOR, news.bbc.co.uk is BBC: the name before
+    // the ending, which may be two labels long.
+    static const QStringList second{"co", "com", "org", "net", "ac", "gov", "edu"};
+    QStringList labels = host.split('.', Qt::SkipEmptyParts);
+    if (labels.size() > 1)
+        labels.removeLast();
+    if (labels.size() > 1 && second.contains(labels.last()))
+        labels.removeLast();
+    const bool numbers = host.contains(':') || host.back().isDigit();
+    Feed feed;
+    feed.id = "feed:" + QString::fromLatin1(QCryptographicHash::hash(address.toUtf8(), QCryptographicHash::Sha1).toHex().left(12));
+    feed.code = (numbers || labels.isEmpty() ? host : labels.last()).toUpper().left(10);
+    feed.name = host;
+    feed.url = address;
+    return feed;
+}
+
+void Fetcher::setFeeds(const QStringList &urls) {
+    QStringList wanted;
+    for (const QString &url : urls)
+        wanted << custom(url).id;
+    // One taken away is no longer asked, and no longer a problem.
+    for (auto it = m_sources.begin(); it != m_sources.end();) {
+        if (it->id.startsWith("feed:") && !wanted.contains(it->id)) {
+            setProblem(it->id, {});
+            it = m_sources.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    for (const QString &url : urls) {
+        const Feed feed = custom(url);
+        const bool known = std::any_of(m_sources.cbegin(), m_sources.cend(),
+                                       [&feed](const Source &source) { return source.id == feed.id; });
+        if (!known)
+            addFeed(feed.id, feed.code, feed.name, feed.url);
+    }
+}
+
+void Fetcher::setOff(const QStringList &ids) {
+    m_off = ids;
+    for (const QString &id : ids)
+        setProblem(id, {});
+}
+
+void Fetcher::readSettings() {
+    setEcosystems(m_store->list("ecosystems", defaultEcosystems()));
+    setFeeds(m_store->list("feeds"));
+    setOff(m_store->list("sourcesOff"));
+}
+
 QStringList Fetcher::allEcosystems() {
     return {"composer", "npm", "pip", "go", "rust", "maven"};
 }
@@ -242,6 +307,8 @@ void Fetcher::setEcosystems(const QStringList &ecosystems) {
 }
 
 bool Fetcher::enabled(const Source &source) const {
+    if (m_off.contains(source.id))
+        return false;
     return !source.id.startsWith("gh:") || m_ecosystems.contains(source.id.mid(3));
 }
 
@@ -324,6 +391,11 @@ void Fetcher::finished(const Source &source, const Response &response) {
         setProblem(source.id, tr("%1: answered with HTTP %2").arg(source.name).arg(response.status));
     }
 
+    // An answer may arrive for a feed the user has since taken away.
+    const bool gone = std::none_of(m_sources.cbegin(), m_sources.cend(),
+                                   [&source](const Source &known) { return known.id == source.id; });
+    if (gone || m_off.contains(source.id))
+        setProblem(source.id, {});
     m_inFlight.remove(source.id);
     if (!kind.isEmpty())
         emit saved(kind);

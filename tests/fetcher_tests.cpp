@@ -216,6 +216,56 @@ private slots:
         QCOMPARE(store.items("news").size(), 16);
     }
 
+    void readsTheUsersOwnFeeds() {
+        QTemporaryDir dir;
+        Store store(dir.filePath("secops.db"));
+        FakeTransport network;
+        network.serveFixtures();
+        network.answer("blog.vendor.example/feed.atom", fixture("atom.xml"));
+        qint64 now = fixtureMorning();
+        Fetcher fetcher(&store, &network, [&] { return now; });
+        store.setList("ecosystems", {});
+        store.setList("feeds", {"https://blog.vendor.example/feed.atom", "https://gone.example/rss"});
+        store.setList("sourcesOff", {"krebs", "oss"});
+        fetcher.readSettings();
+
+        const Fetcher::Feed feed = Fetcher::custom("https://blog.vendor.example/feed.atom");
+        QCOMPARE(feed.code, QString("VENDOR"));
+        QCOMPARE(feed.name, QString("blog.vendor.example"));
+        QVERIFY(feed.id.startsWith("feed:"));
+        QVERIFY(feed.id != Fetcher::custom("https://blog.vendor.example/other.atom").id);
+        QCOMPARE(Fetcher::custom("https://www.news.co.uk/feed").code, QString("NEWS"));
+        QCOMPARE(Fetcher::custom("http://192.168.1.20:8080/rss").code, QString("192.168.1."));
+        QCOMPARE(Fetcher::custom("https://averyveryverylongname.example/rss").code, QString("AVERYVERYV"));
+
+        fetcher.fetchDue();
+        QCOMPARE(network.asked("blog.vendor.example/feed.atom"), 1);
+        // A site turned off is not asked at all.
+        QCOMPARE(network.asked("krebsonsecurity.com"), 0);
+        QCOMPARE(network.asked("seclists.org"), 0);
+        QCOMPARE(store.items("oss").size(), 0);
+        QStringList vendors;
+        for (const Item &item : store.items("news"))
+            if (item.source == "VENDOR")
+                vendors << item.url;
+        QCOMPARE(vendors.size(), 2);
+        // One that does not answer is named by its host.
+        QCOMPARE(fetcher.problems(), QStringList{"gone.example: no answer (no route)"});
+
+        // Taken away, it is neither asked again nor a problem; turned back
+        // on, a site is asked at once.
+        network.requests.clear();
+        now += 3600;
+        fetcher.setFeeds({"https://blog.vendor.example/feed.atom"});
+        fetcher.setOff({"oss"});
+        QCOMPARE(fetcher.problems(), QStringList());
+        fetcher.fetchDue();
+        QCOMPARE(network.asked("gone.example"), 0);
+        QCOMPARE(network.asked("blog.vendor.example"), 1);
+        QCOMPARE(network.asked("krebsonsecurity.com"), 1);
+        QCOMPARE(network.asked("seclists.org"), 0);
+    }
+
     void asksOnceADayWhetherANewerVersionIsOut() {
         QTemporaryDir dir;
         Store store(dir.filePath("secops.db"));

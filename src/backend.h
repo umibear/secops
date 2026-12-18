@@ -38,6 +38,12 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantList ecosystemList READ ecosystemList CONSTANT)
     Q_PROPERTY(QStringList ecosystems READ ecosystems NOTIFY filtersChanged)
     Q_PROPERTY(bool allSeverities READ allSeverities NOTIFY filtersChanged)
+    // Where the headlines come from: the sites the app comes with, as
+    // { id, name }, which of them are turned off, and the user's own feeds,
+    // as { code, url }.
+    Q_PROPERTY(QVariantList sites READ sites CONSTANT)
+    Q_PROPERTY(QStringList sitesOff READ sitesOff NOTIFY filtersChanged)
+    Q_PROPERTY(QVariantList feeds READ feeds NOTIFY filtersChanged)
     // Whether the lists leave out what has been read.
     Q_PROPERTY(bool unreadOnly READ unreadOnly NOTIFY filtersChanged)
     // Whether the desktop is told of a new exploited CVE or watchlist match.
@@ -102,6 +108,9 @@ public:
     QVariantList ecosystemList() const;
     QStringList ecosystems() const { return m_ecosystems; }
     bool allSeverities() const { return m_allSeverities; }
+    QVariantList sites() const;
+    QStringList sitesOff() const { return m_off; }
+    QVariantList feeds() const;
     bool unreadOnly() const { return m_unreadOnly; }
     bool notify() const { return m_announcer.enabled(); }
 
@@ -159,6 +168,13 @@ public:
     // marked. False when the word is not one a row could be matched by.
     Q_INVOKABLE bool addWord(const QString &word);
     Q_INVOKABLE void removeWord(const QString &word);
+    // Turns one of the sites the app comes with off or on.
+    Q_INVOKABLE void toggleSource(const QString &id);
+    // Adds an RSS or Atom feed of the user's own, whose headlines all show,
+    // whatever the topics. Returns what is wrong with the address, in the
+    // user's language, or nothing when it was added.
+    Q_INVOKABLE QString addFeed(const QString &address);
+    Q_INVOKABLE void removeFeed(const QString &address);
     Q_INVOKABLE void toggleEcosystem(const QString &ecosystem);
     Q_INVOKABLE void toggleAllSeverities();
     // Leaves what has been read out of every list. A row read while this is
@@ -214,7 +230,7 @@ private:
     qint64 m_now = 0;
 
     QString m_search;
-    QStringList m_topics, m_words, m_ecosystems;
+    QStringList m_topics, m_words, m_ecosystems, m_feeds, m_off;
     bool m_allSeverities = false;
     bool m_unreadOnly = false;
     // Rows read since the lists last left the read ones out.

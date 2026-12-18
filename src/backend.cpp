@@ -135,7 +135,9 @@ Backend::Backend(Store *store, Transport *transport, Clock clock, QObject *paren
     m_ecosystems = m_store->list("ecosystems", Fetcher::defaultEcosystems());
     m_allSeverities = m_store->value("allSeverities") == "1";
     m_unreadOnly = m_store->value("unreadOnly") == "1";
-    m_fetcher.setEcosystems(m_ecosystems);
+    m_feeds = m_store->list("feeds");
+    m_off = m_store->list("sourcesOff");
+    m_fetcher.readSettings();
 
     connect(&m_fetcher, &Fetcher::saved, this, [this](const QString &kind) {
         if (kind == "release")
@@ -320,13 +322,25 @@ void Backend::rebuildNews() {
     const bool searching = !m_search.isEmpty();
     QList<Entry> entries;
 
+    // Headlines are kept for a month; the ones shown are those of the sites
+    // turned on and of the user's own feeds.
+    QSet<QString> shown, own;
+    for (const Fetcher::Feed &feed : Fetcher::builtIn())
+        if (!m_off.contains(feed.id))
+            shown << feed.code;
+    for (const QString &address : std::as_const(m_feeds))
+        own << Fetcher::custom(address).code;
+
     for (const Item &item : m_store->items("news", now - 7 * day, m_search)) {
+        if (!shown.contains(item.source) && !own.contains(item.source))
+            continue;
         Entry entry;
         entry.row = {
             {"key", item.id},      {"kind", "news"},      {"src", item.source},
             {"tint", tint(item.source)}, {"title", item.title}, {"url", item.url},
             {"t", item.time},      {"read", item.read},   {"ids", QStringList{item.id}},
             {"group", false},      {"open", false},       {"child", false},
+            {"own", own.contains(item.source)},
         };
         entry.text = item.title.toLower();
         entries << entry;
@@ -342,6 +356,8 @@ void Backend::rebuildNews() {
     QStringList projectOrder;
     QHash<QString, QList<Post>> projects;
     for (const Item &item : m_store->items("oss", now - 4 * day, m_search)) {
+        if (!shown.contains("OSS-SEC"))
+            break;
         Post post;
         post.item = item;
         post.thread = reply.match(item.title).captured(1).trimmed();
@@ -429,7 +445,8 @@ void Backend::rebuildNews() {
     }
 
     // The topics and the user's own words pick the headlines; the mailing
-    // list always shows, and a search looks at everything.
+    // list and the user's own feeds always show, and a search looks at
+    // everything.
     QStringList words = m_words;
     for (const QString &topic : std::as_const(m_topics))
         words << topicWords().value(topic);
@@ -439,7 +456,8 @@ void Backend::rebuildNews() {
             escaped << QRegularExpression::escape(word);
         const QRegularExpression wanted("\\b(?:" + escaped.join('|') + ")\\b");
         entries.removeIf([&](const Entry &entry) {
-            return entry.row.value("kind") != "oss" && !wanted.match(entry.text).hasMatch();
+            return entry.row.value("kind") != "oss" && !entry.row.value("own").toBool()
+                   && !wanted.match(entry.text).hasMatch();
         });
     }
 
@@ -771,6 +789,65 @@ void Backend::rebuildWatched() {
     rebuildNews();
     rebuildVulns();
     rebuildKev();
+}
+
+QVariantList Backend::sites() const {
+    QVariantList list;
+    for (const Fetcher::Feed &feed : Fetcher::builtIn())
+        list << QVariantMap{{"id", feed.id}, {"name", feed.name}};
+    return list;
+}
+
+QVariantList Backend::feeds() const {
+    QVariantList list;
+    for (const QString &address : m_feeds)
+        list << QVariantMap{{"code", Fetcher::custom(address).code}, {"url", address}};
+    return list;
+}
+
+void Backend::toggleSource(const QString &id) {
+    const QList<Fetcher::Feed> known = Fetcher::builtIn();
+    if (std::none_of(known.begin(), known.end(), [&id](const Fetcher::Feed &feed) { return feed.id == id; }))
+        return;
+    if (!m_off.removeOne(id))
+        m_off << id;
+    m_store->setList("sourcesOff", m_off);
+    m_fetcher.setOff(m_off);
+    emit filtersChanged();
+    rebuildNews();
+    // One turned back on may be long due.
+    if (m_started)
+        m_fetcher.fetchDue();
+}
+
+QString Backend::addFeed(const QString &address) {
+    const QString trimmed = address.trimmed();
+    const QUrl url(trimmed, QUrl::StrictMode);
+    if (!Parse::isWebUrl(trimmed) || !url.isValid() || url.host().isEmpty() || trimmed.size() > 500)
+        return tr("A feed's address starts with https:// or http://");
+    if (!url.userInfo().isEmpty())
+        return tr("An address with a password in it is not kept");
+    if (m_feeds.contains(trimmed))
+        return tr("That feed is already here");
+    if (m_feeds.size() >= 20)
+        return tr("Twenty feeds of your own is the most");
+    m_feeds << trimmed;
+    m_store->setList("feeds", m_feeds);
+    m_fetcher.setFeeds(m_feeds);
+    emit filtersChanged();
+    rebuildNews();
+    if (m_started)
+        m_fetcher.fetchDue();
+    return {};
+}
+
+void Backend::removeFeed(const QString &address) {
+    if (!m_feeds.removeOne(address))
+        return;
+    m_store->setList("feeds", m_feeds);
+    m_fetcher.setFeeds(m_feeds);
+    emit filtersChanged();
+    rebuildNews();
 }
 
 void Backend::toggleEcosystem(const QString &ecosystem) {

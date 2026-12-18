@@ -795,6 +795,65 @@ private slots:
         QCOMPARE(copied.size(), 4);
     }
 
+    void showsTheUsersOwnFeedsWhole() {
+        Desk desk;
+        Backend &backend = *desk.backend;
+        desk.network.answer("blog.vendor.example/feed.atom", fixture("atom.xml"));
+        const int before = backend.news()->count();
+        QCOMPARE(backend.sites().size(), 6);
+        QCOMPARE(backend.feeds().size(), 0);
+
+        // Only an address on the web is taken, once, and none with a password.
+        QVERIFY(!backend.addFeed("blog.vendor.example/feed.atom").isEmpty());
+        QVERIFY(!backend.addFeed("file:///etc/passwd").isEmpty());
+        QVERIFY(!backend.addFeed("javascript:alert(1)").isEmpty());
+        QVERIFY(!backend.addFeed("https://").isEmpty());
+        QVERIFY(!backend.addFeed("https://user:secret@blog.vendor.example/feed.atom").isEmpty());
+        QCOMPARE(desk.store.list("feeds"), QStringList());
+        QSignalSpy changed(&backend, &Backend::filtersChanged);
+        QCOMPARE(backend.addFeed("  https://blog.vendor.example/feed.atom "), QString());
+        QCOMPARE(changed.count(), 1);
+        QVERIFY(!backend.addFeed("https://blog.vendor.example/feed.atom").isEmpty());
+        QCOMPARE(desk.store.list("feeds"), QStringList{"https://blog.vendor.example/feed.atom"});
+        QCOMPARE(backend.feeds().size(), 1);
+        QCOMPARE(backend.feeds().first().toMap().value("code").toString(), QString("VENDOR"));
+
+        // It is fetched with the next fetch, and both its headlines show
+        // though neither is on a topic: the user asked for this feed.
+        backend.refresh();
+        QCOMPARE(desk.network.asked("blog.vendor.example/feed.atom"), 1);
+        QCOMPARE(backend.news()->count(), before + 2);
+        QVERIFY(column(backend.news(), "src").contains("VENDOR"));
+        QVERIFY(column(backend.news(), "title").contains("Quarterly Notes From an Imaginary Response Team"));
+
+        // A site turned off leaves the list, and comes back as it was.
+        const int thn = column(backend.news(), "src").count("THN");
+        QVERIFY(thn > 0);
+        backend.toggleSource("thn");
+        QCOMPARE(column(backend.news(), "src").count("THN"), 0);
+        QCOMPARE(backend.sitesOff(), QStringList{"thn"});
+        backend.toggleSource("oss");
+        QCOMPARE(column(backend.news(), "kind").count("oss"), 0);
+        backend.toggleSource("nothing");
+        QCOMPARE(desk.store.list("sourcesOff"), (QStringList{"thn", "oss"}));
+
+        // All of it is kept, and a feed taken away takes its headlines along.
+        desk.reopen();
+        QCOMPARE(column(desk.backend->news(), "src").count("THN"), 0);
+        QCOMPARE(column(desk.backend->news(), "src").count("VENDOR"), 2);
+        desk.backend->toggleSource("thn");
+        desk.backend->toggleSource("oss");
+        QCOMPARE(column(desk.backend->news(), "src").count("THN"), thn);
+        desk.backend->removeFeed("https://blog.vendor.example/feed.atom");
+        QCOMPARE(desk.backend->news()->count(), before);
+        QCOMPARE(desk.backend->feeds().size(), 0);
+
+        // Twenty is the most.
+        for (int i = 0; i < 20; ++i)
+            QCOMPARE(desk.backend->addFeed(QString("https://feed%1.example/rss").arg(i)), QString());
+        QVERIFY(!desk.backend->addFeed("https://one-too-many.example/rss").isEmpty());
+    }
+
     void saysWhenANewerVersionIsOut() {
         QCoreApplication::setApplicationVersion("0.1.0");
         Desk desk;

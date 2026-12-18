@@ -20,7 +20,7 @@ QString decodeEntities(const QString &text);
 // Only http and https links are ever kept or opened.
 bool isWebUrl(const QString &url);
 
-// An RSS 2.0 feed's headlines, as news from `source`.
+// The headlines of an RSS 2.0 or Atom feed, as news from `source`.
 std::optional<QList<Item>> feed(const QByteArray &xml, const QString &source);
 // The oss-security list's posts, with the severity a post states.
 std::optional<QList<Item>> ossSecurity(const QByteArray &xml);

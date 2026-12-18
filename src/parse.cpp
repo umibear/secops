@@ -15,7 +15,7 @@ namespace {
 const int maxTitle = 300;
 
 struct Entry {
-    QString title, link, description, date;
+    QString title, link, description, date, guid;
 };
 
 QString clean(const QString &text) {
@@ -33,7 +33,10 @@ qint64 feedTime(const QString &text) {
     static const QRegularExpression utc("\\s+(?:GMT|UTC|UT|Z)$");
     QString date = text.simplified();
     date.replace(utc, " +0000");
-    const QDateTime time = QDateTime::fromString(date, Qt::RFC2822Date);
+    QDateTime time = QDateTime::fromString(date, Qt::RFC2822Date);
+    // Atom, and a feed or two that calls itself RSS, write ISO 8601.
+    if (!time.isValid())
+        time = QDateTime::fromString(text.trimmed(), Qt::ISODateWithMs);
     return time.isValid() ? time.toSecsSinceEpoch() : 0;
 }
 
@@ -46,17 +49,51 @@ qint64 isoTime(const QString &text) {
 // item counts once it has closed, so a feed cut off half way gives the items
 // that arrived whole.
 std::optional<QList<Entry>> readRss(const QByteArray &data) {
+    static const QLatin1String atomSpace("http://www.w3.org/2005/Atom");
     QXmlStreamReader xml(data);
-    bool rss = false;
+    enum { Unknown, Rss, Atom } dialect = Unknown;
     QList<Entry> entries;
     while (!xml.atEnd()) {
         xml.readNext();
         if (!xml.isStartElement())
             continue;
-        if (!rss) {
-            if (xml.name() != u"rss")
+        if (dialect == Unknown) {
+            if (xml.name() == u"rss")
+                dialect = Rss;
+            else if (xml.name() == u"feed" && xml.namespaceUri() == atomSpace)
+                dialect = Atom;
+            else
                 return std::nullopt;
-            rss = true;
+            continue;
+        }
+        if (dialect == Atom) {
+            if (xml.name() != u"entry" || xml.namespaceUri() != atomSpace)
+                continue;
+            Entry entry;
+            QString updated;
+            while (xml.readNextStartElement()) {
+                const bool own = xml.namespaceUri() == atomSpace;
+                if (own && xml.name() == u"title") {
+                    entry.title = xml.readElementText(QXmlStreamReader::IncludeChildElements);
+                } else if (own && xml.name() == u"link") {
+                    // An entry links to several things; the page to read is
+                    // the one marked as the alternate, or not marked at all.
+                    const auto rel = xml.attributes().value("rel");
+                    if (entry.link.isEmpty() && (rel.isEmpty() || rel == u"alternate"))
+                        entry.link = xml.attributes().value("href").toString().trimmed();
+                    xml.skipCurrentElement();
+                } else if (own && xml.name() == u"published") {
+                    entry.date = xml.readElementText(QXmlStreamReader::IncludeChildElements);
+                } else if (own && xml.name() == u"updated") {
+                    updated = xml.readElementText(QXmlStreamReader::IncludeChildElements);
+                } else {
+                    xml.skipCurrentElement();
+                }
+            }
+            if (entry.date.isEmpty())
+                entry.date = updated;
+            if (!xml.hasError())
+                entries << entry;
             continue;
         }
         if (xml.name() != u"item" || !xml.namespaceUri().isEmpty())
@@ -73,13 +110,15 @@ std::optional<QList<Entry>> readRss(const QByteArray &data) {
                 entry.description = xml.readElementText(QXmlStreamReader::IncludeChildElements);
             else if (own && xml.name() == u"pubDate")
                 entry.date = xml.readElementText(QXmlStreamReader::IncludeChildElements);
+            else if (own && xml.name() == u"guid")
+                entry.guid = xml.readElementText(QXmlStreamReader::IncludeChildElements).trimmed();
             else
                 xml.skipCurrentElement();
         }
         if (!xml.hasError())
             entries << entry;
     }
-    if (!rss)
+    if (dialect == Unknown)
         return std::nullopt;
     return entries;
 }

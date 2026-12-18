@@ -272,6 +272,31 @@ private slots:
         QCOMPARE(plain->value("date").toString(), QString());
     }
 
+    void readsAnAtomFeed() {
+        const auto items = Parse::feed(fixture("atom.xml"), "VENDOR");
+        QVERIFY(items.has_value());
+        // The entry that links nowhere on the web is left out.
+        QCOMPARE(items->size(), 2);
+        const Item &first = items->first();
+        QCOMPARE(first.title, QString("A Made-Up Flaw in the Example Router\u2019s Web Console"));
+        // The page to read, not the entry's own address in the feed.
+        QCOMPARE(first.url, QString("https://blog.vendor.example/2026/12/router-console"));
+        QCOMPARE(first.source, QString("VENDOR"));
+        // When it was published, not when it was last touched.
+        QCOMPARE(first.time, utc("2026-12-18T06:30:00Z"));
+        // An offset is read, and an entry with no publication date goes by its update.
+        QCOMPARE(items->at(1).time, utc("2026-12-16T10:00:00Z"));
+
+        // Something else that is XML is no feed.
+        QVERIFY(!Parse::feed("<?xml version=\"1.0\"?><feed><entry/></feed>", "X"));
+        QVERIFY(!Parse::feed("<html><body>Not found</body></html>", "X"));
+        // Cut short, it keeps what was whole.
+        const QByteArray whole = fixture("atom.xml");
+        const auto cut = Parse::feed(whole.left(whole.indexOf("Quarterly")), "VENDOR");
+        QVERIFY(cut.has_value());
+        QCOMPARE(cut->size(), 1);
+    }
+
     void readsTheNewestReleasesVersion() {
         QCOMPARE(Parse::release(fixture("release.json")), std::optional<QString>("0.2.0"));
         QCOMPARE(Parse::release("{\"tag_name\":\"1.10.3\"}"), std::optional<QString>("1.10.3"));

@@ -32,7 +32,7 @@ ApplicationWindow {
     readonly property var lists: ({ news: newsList, vulns: vulnList, kev: kevList, ctf: ctfList })
     // Single keys are off while a text field has the keyboard, or typing a Q
     // into the search would quit.
-    readonly property bool typing: searchField.activeFocus || filters.opened
+    readonly property bool typing: searchField.activeFocus || filters.opened || sources.opened
     readonly property bool keys: !typing && !help.opened && !detail.opened && !rowMenu.opened
     // What was just done, said beside the keys for a moment.
     property string said
@@ -132,6 +132,7 @@ ApplicationWindow {
     Shortcut { sequence: "U"; enabled: win.keys; onActivated: backend.toggleUnreadOnly() }
     Shortcut { sequences: ["R", "F5"]; enabled: win.keys; onActivated: backend.refresh() }
     Shortcut { sequence: "F"; enabled: win.keys; onActivated: filters.open() }
+    Shortcut { sequence: "S"; enabled: win.keys; onActivated: sources.open() }
     Shortcut { sequences: ["/", "Ctrl+F"]; enabled: win.keys; onActivated: searchField.forceActiveFocus() }
     Shortcut {
         sequence: "Escape"
@@ -563,6 +564,7 @@ ApplicationWindow {
                 entries: [
                     { name: "help", keys: "?", label: qsTr("shortcuts"), run: function() { help.open() } },
                     { name: "filters", keys: "F", label: qsTr("filters"), run: function() { filters.open() } },
+                    { name: "sources", keys: "S", label: qsTr("sources"), run: function() { sources.open() } },
                     { name: "unread", keys: "U", label: qsTr("unread only"), on: backend.unreadOnly,
                       run: function() { backend.toggleUnreadOnly() } },
                     { name: "refresh", keys: "R", label: backend.busy ? qsTr("fetching…") : qsTr("fetch"),
@@ -708,6 +710,13 @@ ApplicationWindow {
         }
     }
 
+    SourcesDialog {
+        id: sources
+        objectName: "sources"
+        rightToLeft: win.rightToLeft
+        onClosed: root.forceActiveFocus()
+    }
+
     // What a right click on a row offers: everything the keys do to a row.
     Menu {
         id: rowMenu
@@ -816,6 +825,7 @@ ApplicationWindow {
                     { keys: "U", action: qsTr("Show only what is unread, or everything") },
                     { keys: "/", action: qsTr("Search everything") },
                     { keys: "F", action: qsTr("Choose topics, your watchlist and ecosystems") },
+                    { keys: "S", action: qsTr("Choose the sites, and add feeds of your own") },
                     { keys: "R", action: qsTr("Fetch what is new") },
                     { keys: "?", action: qsTr("Show or hide the shortcuts") },
                     { keys: "Q", action: qsTr("Quit") }

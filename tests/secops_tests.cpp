@@ -668,6 +668,33 @@ private slots:
         QTest::keyClick(window, Qt::Key_A, Qt::ShiftModifier);
         QCOMPARE(backend.unreadNews() + backend.unreadVulns() + backend.unreadKev(), 0);
 
+        // S opens the sources: a feed's address is typed in, a bad one is
+        // said to be, and the letters typed are not shortcuts.
+        QTest::keyClick(window, Qt::Key_S);
+        auto *sourcesDialog = window->findChild<QObject *>("sources");
+        QTRY_VERIFY(sourcesDialog->property("opened").toBool());
+        auto *feedField = window->findChild<QQuickItem *>("feed");
+        QTRY_VERIFY(feedField->hasActiveFocus());
+        for (const QChar c : QString("squid"))
+            QTest::keyClick(window, c.toLatin1());
+        QTest::keyClick(window, Qt::Key_Return);
+        QVERIFY(window->isVisible());
+        QCOMPARE(window->findChild<QObject *>("feedProblem")->property("text").toString(),
+                 QString("A feed's address starts with https:// or http://"));
+        feedField->setProperty("text", "https://blog.vendor.example/feed.atom");
+        QTest::keyClick(window, Qt::Key_Return);
+        QCOMPARE(store.list("feeds"), QStringList{"https://blog.vendor.example/feed.atom"});
+        QCOMPARE(feedField->property("text").toString(), QString());
+        // A row made by a Repeater is found through what it is drawn in.
+        auto *krebsBox = item(feedField->parentItem(), "source-krebs");
+        QVERIFY(krebsBox && krebsBox->property("checked").toBool());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, krebsBox->mapToScene(QPointF(14, krebsBox->height() / 2)).toPoint());
+        QCOMPARE(store.list("sourcesOff"), QStringList{"krebs"});
+        backend.toggleSource("krebs");
+        backend.removeFeed("https://blog.vendor.example/feed.atom");
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!sourcesDialog->property("visible").toBool());
+
         // A newer version is said beside the keys, and a click opens its page.
         auto *newer = item(root, "newer");
         QVERIFY(!newer->isVisible());

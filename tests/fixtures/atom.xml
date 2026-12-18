@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+  <title>Example Vendor Security Blog</title>
+  <link href="https://blog.vendor.example/" rel="alternate"/>
+  <link href="https://blog.vendor.example/feed.atom" rel="self"/>
+  <updated>2026-12-18T06:30:00Z</updated>
+  <author><name>Made Up</name></author>
+  <entry>
+    <title type="html">A Made-Up Flaw in the Example Router&#8217;s Web Console</title>
+    <link rel="self" href="https://blog.vendor.example/api/posts/3"/>
+    <link rel="alternate" type="text/html" href="https://blog.vendor.example/2026/12/router-console"/>
+    <id>tag:blog.vendor.example,2026:3</id>
+    <published>2026-12-18T06:30:00Z</published>
+    <updated>2026-12-18T07:10:00Z</updated>
+    <media:title>Not the entry's own title</media:title>
+    <summary type="html">&lt;p&gt;Not read.&lt;/p&gt;</summary>
+  </entry>
+  <entry>
+    <title>Quarterly Notes From an Imaginary Response Team</title>
+    <link href="https://blog.vendor.example/2026/12/quarterly-notes"/>
+    <id>tag:blog.vendor.example,2026:2</id>
+    <updated>2026-12-16T12:00:00+02:00</updated>
+  </entry>
+  <entry>
+    <title>An Entry That Links Nowhere</title>
+    <link href="javascript:alert(1)"/>
+    <id>tag:blog.vendor.example,2026:1</id>
+    <updated>2026-12-15T12:00:00Z</updated>
+  </entry>
+</feed>

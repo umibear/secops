@@ -16,6 +16,7 @@
         <file>KeyBar.qml</file>
         <file>MenuRow.qml</file>
         <file>CveDetail.qml</file>
+        <file>SourcesDialog.qml</file>
         <file>Stat.qml</file>
         <file>PlainLabel.qml</file>
         <file>format.js</file>
