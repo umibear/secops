@@ -128,6 +128,8 @@ public:
     Q_INVOKABLE void openDetailLink(int index);
     Q_INVOKABLE void toggleRead(const QString &pane, int index);
     Q_INVOKABLE void markAllRead(const QString &pane);
+    // Every list at once: what each shows now, as markAllRead does for one.
+    Q_INVOKABLE void markEverythingRead();
     // The source's own page for a pane, "intel" included.
     Q_INVOKABLE void openSite(const QString &pane);
     Q_INVOKABLE void refresh();

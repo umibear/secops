@@ -100,6 +100,7 @@ ApplicationWindow {
     Shortcut { sequence: "4"; enabled: win.keys; onActivated: win.pane = "intel" }
     Shortcut { sequence: "5"; enabled: win.keys; onActivated: win.pane = "ctf" }
     Shortcut { sequence: "A"; enabled: win.keys; onActivated: backend.markAllRead(win.pane) }
+    Shortcut { sequence: "Shift+A"; enabled: win.keys; onActivated: backend.markEverythingRead() }
     Shortcut { sequences: ["R", "F5"]; enabled: win.keys; onActivated: backend.refresh() }
     Shortcut { sequence: "F"; enabled: win.keys; onActivated: filters.open() }
     Shortcut { sequences: ["/", "Ctrl+F"]; enabled: win.keys; onActivated: searchField.forceActiveFocus() }
@@ -677,6 +678,7 @@ ApplicationWindow {
                     { keys: "D", action: qsTr("Show everything about the row's CVE") },
                     { keys: "Space", action: qsTr("Mark read or unread") },
                     { keys: "A", action: qsTr("Mark the whole pane read") },
+                    { keys: "⇧A", action: qsTr("Mark every pane read") },
                     { keys: "/", action: qsTr("Search everything") },
                     { keys: "F", action: qsTr("Choose topics, your watchlist and ecosystems") },
                     { keys: "R", action: qsTr("Fetch what is new") },

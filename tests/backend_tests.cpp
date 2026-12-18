@@ -259,6 +259,25 @@ private slots:
         QCOMPARE(backend.unreadKev(), 1);
     }
 
+    void marksEveryListReadAtOnce() {
+        Desk desk;
+        Backend &backend = *desk.backend;
+        QVERIFY(backend.unreadNews() > 0 && backend.unreadVulns() > 0 && backend.unreadKev() > 0);
+        // What a search hides is not what the user is looking at, and stays.
+        backend.setSearch("barracuda");
+        backend.markEverythingRead();
+        backend.setSearch("");
+        QCOMPARE(backend.unreadKev(), 4);
+        backend.markEverythingRead();
+        QCOMPARE(backend.unreadNews(), 0);
+        QCOMPARE(backend.unreadVulns(), 0);
+        QCOMPARE(backend.unreadKev(), 0);
+        QCOMPARE(backend.fresh(), 0);
+        // Kept, like any other reading.
+        desk.reopen();
+        QCOMPARE(desk.backend->unreadNews() + desk.backend->unreadVulns() + desk.backend->unreadKev(), 0);
+    }
+
     void aReplyBringsAThreadBack() {
         Desk desk;
         Backend &backend = *desk.backend;

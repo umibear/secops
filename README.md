@@ -39,6 +39,7 @@ shows every pane at once; a narrow one shows one pane with tabs.
 | `D` | Show the details of the CVE a row names |
 | `Space` | Mark read or unread |
 | `A` | Mark the whole pane read |
+| `Shift+A` | Mark every pane read |
 | `/` | Search everything |
 | `F` | Choose topics, your watchlist and ecosystems |
 | `R` | Fetch what is new |

@@ -606,6 +606,11 @@ void Backend::markAllRead(const QString &pane) {
     rebuild(pane);
 }
 
+void Backend::markEverythingRead() {
+    for (const char *pane : {"news", "vulns", "kev", "ctf"})
+        markAllRead(pane);
+}
+
 void Backend::openSite(const QString &pane) {
     static const QHash<QString, QString> sites{
         {"news", "https://seclists.org/oss-sec/"},

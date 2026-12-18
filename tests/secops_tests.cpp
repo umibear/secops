@@ -563,6 +563,13 @@ private slots:
         QTRY_VERIFY(!filters->property("visible").toBool());
         backend.removeWord("fortinet");
 
+        // Shift+A marks every pane read, where A alone marks the one.
+        backend.toggleRead("news", 0);
+        backend.toggleRead("kev", 0);
+        QVERIFY(backend.unreadNews() + backend.unreadKev() >= 2);
+        QTest::keyClick(window, Qt::Key_A, Qt::ShiftModifier);
+        QCOMPARE(backend.unreadNews() + backend.unreadVulns() + backend.unreadKev(), 0);
+
         auto *help = window->findChild<QObject *>("help");
         QTest::keyClick(window, '?');
         QTRY_VERIFY(help->property("opened").toBool());
