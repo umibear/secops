@@ -56,7 +56,8 @@ shows every pane at once; a narrow one shows one pane with tabs.
 
 With the mouse, a click selects a row, a double click opens it, and a right
 click offers the rest: the details, copying, marking read.
-The main keys stand along the bottom of the window, to press or to click. The
+The main keys stand along the bottom of the window, to press or to click, and
+a button at the top marks everything read. The
 window opens at the size and on the pane it was closed with, and starting
 SecOps again brings the open window forward instead of opening a second.
 

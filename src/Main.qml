@@ -196,6 +196,14 @@ ApplicationWindow {
                         }
                     }
                 }
+                // For the mouse: everything read at once, while anything is not.
+                Chip {
+                    objectName: "readAll"
+                    visible: backend.unreadNews + backend.unreadVulns + backend.unreadKev > 0
+                    label: "✓ " + qsTr("mark all read")
+                    flag: false
+                    onClicked: backend.markEverythingRead()
+                }
                 Label {
                     objectName: "level"
                     text: "● " + (backend.infocon === "" ? "…" : backend.infocon.toUpperCase())
@@ -205,7 +213,8 @@ ApplicationWindow {
                 TextField {
                     id: searchField
                     objectName: "search"
-                    Layout.preferredWidth: Math.round(260 * theme.textScale)
+                    // Narrower in a narrow window, which has the button beside it to fit.
+                    Layout.preferredWidth: Math.min(Math.round(260 * theme.textScale), Math.round(win.width * 0.3))
                     placeholderText: qsTr("Search  /")
                     Material.roundedScale: theme.radius
                     onTextChanged: backend.search = text

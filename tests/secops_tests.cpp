@@ -701,6 +701,17 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!sourcesDialog->property("visible").toBool());
 
+        // The button at the top marks everything read, and goes once all is.
+        auto *readAll = item(root, "readAll");
+        QVERIFY(readAll && !readAll->isVisible());
+        backend.toggleRead("news", 0);
+        backend.toggleRead("kev", 0);
+        QVERIFY(readAll->isVisible());
+        QTRY_VERIFY(readAll->x() > 100);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, readAll->mapToScene(QPointF(6, 6)).toPoint());
+        QCOMPARE(backend.unreadNews() + backend.unreadVulns() + backend.unreadKev(), 0);
+        QVERIFY(!readAll->isVisible());
+
         // A vendor's chip stands in the pane once the vendor is turned on.
         auto *ciscoChip = item(root, "chip-cisco");
         QVERIFY(ciscoChip && !ciscoChip->isVisible());
