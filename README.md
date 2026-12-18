@@ -147,8 +147,9 @@ chmod +x SecOps-*.AppImage
 
 `--install` writes a launcher entry and the background timer's units under
 `~/.local/share`, all running the file where it is, so run it again after
-moving the file or downloading a newer one. `--uninstall` removes them; turn the
-timer off first if it is on.
+moving the file or downloading a newer one: the window's notice of a newer
+version says so where the launcher runs the AppImage. `--uninstall` removes
+them; turn the timer off first if it is on.
 
 **Arch and Omarchy**: build from source as below; `cmake --install` puts it in
 the app launcher.

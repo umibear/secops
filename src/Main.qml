@@ -671,7 +671,10 @@ ApplicationWindow {
                 objectName: "newer"
                 Layout.alignment: Qt.AlignTop
                 visible: backend.newer !== "" && win.said === ""
-                text: qsTr("SecOps %1 is out").arg(backend.newer)
+                // The launcher keeps to the file it was given, so a newer
+                // one has to be put there too.
+                text: backend.pinned ? qsTr("SecOps %1 is out · run the new file with --install").arg(backend.newer)
+                                     : qsTr("SecOps %1 is out").arg(backend.newer)
                 font.pixelSize: Math.round(11 * theme.textScale)
                 font.bold: true
                 color: theme.accent

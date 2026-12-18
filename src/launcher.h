@@ -23,4 +23,12 @@ QString unitQuoted(const QString &path);
 QString install(const QString &dataDirectory, const QString &program);
 QString uninstall(const QString &dataDirectory);
 
+// The file the launcher entry install() wrote runs, or nothing when there is
+// no such entry.
+QString installed(const QString &dataDirectory);
+// Whether the launcher runs the AppImage this was started from. A newer one
+// arrives as a file of its own, and the launcher keeps to the old one until
+// --install is run from the new.
+bool runsThisImage(const QString &dataDirectory);
+
 } // namespace Launcher

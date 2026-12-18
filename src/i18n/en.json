@@ -101,6 +101,7 @@
   "Search  /": "Search  /",
   "Search everything": "Search everything",
   "SecOps %1 is out": "SecOps %1 is out",
+  "SecOps %1 is out · run the new file with --install": "SecOps %1 is out · run the new file with --install",
   "Show everything about %1": "Show everything about %1",
   "Show everything about the row's CVE": "Show everything about the row's CVE",
   "Show only what is unread, or everything": "Show only what is unread, or everything",

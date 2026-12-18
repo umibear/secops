@@ -134,6 +134,7 @@ int main(int argc, char *argv[]) {
     Store store(Store::defaultPath());
     NetworkTransport network;
     Backend backend(&store, &network);
+    backend.setPinned(Launcher::runsThisImage(Launcher::dataDirectory()));
     DesktopNotices notices;
     // A window drawn for a screenshot is nobody's to be told things by.
     if (qEnvironmentVariableIsEmpty("OMARCHY_LOOK_SCREENSHOT"))

@@ -120,3 +120,19 @@ QString Launcher::uninstall(const QString &dataDirectory) {
     }
     return {};
 }
+
+QString Launcher::installed(const QString &dataDirectory) {
+    QFile entry(entryPath(dataDirectory));
+    if (!entry.open(QIODevice::ReadOnly))
+        return {};
+    for (const QString &line : QString::fromUtf8(entry.readAll()).split('\n', Qt::SkipEmptyParts)) {
+        if (line.startsWith("TryExec="))
+            return line.mid(8).replace("\\\\", "\\");
+    }
+    return {};
+}
+
+bool Launcher::runsThisImage(const QString &dataDirectory) {
+    const QString image = qEnvironmentVariable("APPIMAGE");
+    return !image.isEmpty() && QFileInfo(image).isFile() && installed(dataDirectory) == QFileInfo(image).absoluteFilePath();
+}

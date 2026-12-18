@@ -798,6 +798,11 @@ private slots:
         QCOMPARE(newer->property("text").toString(), QString("SecOps 0.2.0 is out"));
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, newer->mapToScene(QPointF(4, 4)).toPoint());
         QCOMPARE(opened.last(), QUrl("https://github.com/umibear/secops/releases/latest"));
+        // Where the launcher runs this very file, it says what puts the new one there.
+        backend.setPinned(true);
+        QCOMPARE(newer->property("text").toString(), QString("SecOps 0.2.0 is out · run the new file with --install"));
+        backend.setPinned(false);
+        QCOMPARE(newer->property("text").toString(), QString("SecOps 0.2.0 is out"));
         QCoreApplication::setApplicationVersion({});
         backend.reload();
 

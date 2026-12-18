@@ -295,6 +295,13 @@ QString Backend::newer() const {
     return !running.isNull() && QVersionNumber::fromString(latest) > running ? latest : QString();
 }
 
+void Backend::setPinned(bool pinned) {
+    if (m_pinned == pinned)
+        return;
+    m_pinned = pinned;
+    emit releaseChanged();
+}
+
 void Backend::openRelease() {
     m_open(QUrl("https://github.com/umibear/secops/releases/latest"));
 }

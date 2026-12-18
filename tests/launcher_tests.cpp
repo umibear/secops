@@ -110,6 +110,40 @@ private slots:
         qunsetenv("APPIMAGE");
         QCOMPARE(Launcher::program(), QCoreApplication::applicationFilePath());
     }
+
+    void knowsWhenTheLauncherRunsThisAppImage() {
+        QTemporaryDir dir;
+        const QString data = dir.path() + "/data";
+        const QString image = dir.path() + "/Sec\\Ops 0.1.0.AppImage";
+        QFile file(image);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.close();
+
+        // Nothing installed, nothing run.
+        QCOMPARE(Launcher::installed(data), QString());
+        qputenv("APPIMAGE", image.toUtf8());
+        QVERIFY(!Launcher::runsThisImage(data));
+
+        // The entry gives back the path as it was, whatever was escaped in it.
+        QCOMPARE(Launcher::install(data, image), QString());
+        QCOMPARE(Launcher::installed(data), image);
+        QVERIFY(Launcher::runsThisImage(data));
+
+        // A newer one installed, and this one is no longer the launcher's.
+        QCOMPARE(Launcher::install(data, dir.path() + "/SecOps-0.2.0.AppImage"), QString());
+        QVERIFY(!Launcher::runsThisImage(data));
+
+        // A build or a package is never an AppImage, whatever the entry says.
+        QCOMPARE(Launcher::install(data, QCoreApplication::applicationFilePath()), QString());
+        qunsetenv("APPIMAGE");
+        QVERIFY(!Launcher::runsThisImage(data));
+        qputenv("APPIMAGE", "/nowhere/SecOps.AppImage");
+        QVERIFY(!Launcher::runsThisImage(data));
+        qunsetenv("APPIMAGE");
+
+        QCOMPARE(Launcher::uninstall(data), QString());
+        QCOMPARE(Launcher::installed(data), QString());
+    }
 };
 
 QTEST_MAIN(LauncherTests)

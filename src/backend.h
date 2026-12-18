@@ -67,6 +67,9 @@ class Backend : public QObject {
 
     // The version of a SecOps newer than this one, once one is out.
     Q_PROPERTY(QString newer READ newer NOTIFY releaseChanged)
+    // Whether the app launcher runs the very file this is, so that a newer
+    // one has to be put there with --install.
+    Q_PROPERTY(bool pinned READ pinned NOTIFY releaseChanged)
 
     // What is known about one CVE, while its details are open; empty otherwise.
     Q_PROPERTY(QVariantMap detail READ detail NOTIFY detailChanged)
@@ -130,6 +133,8 @@ public:
     int botnets() const { return m_botnets; }
     QVariantMap detail() const { return m_detail; }
     QString newer() const;
+    bool pinned() const { return m_pinned; }
+    void setPinned(bool pinned);
 
     // A pane is "news", "vulns", "kev" or "ctf"; an index is a row of its list.
     // What Return does to a row: unfolds one that holds several, shows an
@@ -218,6 +223,7 @@ private:
     Fetcher m_fetcher;
     Announcer m_announcer;
     std::function<void(const QUrl &)> m_open;
+    bool m_pinned = false;
     std::function<void(const QString &)> m_copy;
     RowModel m_news, m_vulns, m_kev, m_ctf;
     QTimer m_minute, m_due;
