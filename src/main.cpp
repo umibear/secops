@@ -25,6 +25,7 @@
 #include "theme.h"
 #include "translator.h"
 #include "transport.h"
+#include "windowstate.h"
 
 int main(int argc, char *argv[]) {
     // QGuiApplication gives up without a display before it has seen the
@@ -151,9 +152,18 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("translator", &translator);
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.rootContext()->setContextProperty("backend", &backend);
+    // The window comes back as it was left. One drawn for a screenshot is
+    // sized by whoever asked for it, and leaves nothing behind.
+    const bool looking = !qEnvironmentVariableIsEmpty("OMARCHY_LOOK_SCREENSHOT");
+    if (!looking)
+        engine.setInitialProperties(WindowState::initial(&store));
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;
+    if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst()); window && !looking) {
+        auto *state = new WindowState(&store, window, window);
+        QObject::connect(&app, &QCoreApplication::aboutToQuit, state, &WindowState::save);
+    }
     if (!arguments.isSet(offline))
         backend.start();
 

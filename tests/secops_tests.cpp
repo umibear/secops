@@ -17,6 +17,7 @@
 #include "fakes.h"
 #include "theme.h"
 #include "translator.h"
+#include "windowstate.h"
 
 namespace {
 
@@ -390,6 +391,75 @@ private slots:
             }
         }
         QVERIFY2(problems.isEmpty(), qPrintable(problems.join('\n')));
+    }
+
+    void windowComesBackAsItWasLeft() {
+        QTemporaryDir dir;
+        Translator translator(dir.path() + "/language");
+        Theme theme(dir.path());
+        Store store(dir.filePath("secops.db"));
+        FakeTransport network;
+        Backend backend(&store, &network, [] { return fixtureMorning(); });
+        // A first run has nothing to go by, and the window keeps its own size.
+        QCOMPARE(WindowState::initial(&store), QVariantMap());
+
+        QStringList warnings;
+        const auto open = [&](QQmlApplicationEngine &engine) {
+            connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
+                for (const auto &error : errors)
+                    warnings << error.toString();
+            });
+            engine.rootContext()->setContextProperty("translator", &translator);
+            engine.rootContext()->setContextProperty("theme", &theme);
+            engine.rootContext()->setContextProperty("backend", &backend);
+            engine.setInitialProperties(WindowState::initial(&store));
+            engine.load(QUrl("qrc:/Main.qml"));
+            auto *window = engine.rootObjects().isEmpty() ? nullptr : qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+            return window && QTest::qWaitForWindowExposed(window) ? window : nullptr;
+        };
+        {
+            QQmlApplicationEngine engine;
+            QQuickWindow *window = open(engine);
+            QVERIFY(window);
+            QCOMPARE(window->size(), QSize(1280, 800));
+            WindowState state(&store, window);
+            QSignalSpy resized(window, &QWindow::heightChanged);
+            window->resize(900, 700);
+            QTRY_VERIFY(resized.count() > 0);
+            QCOMPARE(window->size(), QSize(900, 700));
+            window->setProperty("pane", "kev");
+            // Closed before the app quits, as a compositor's close button does.
+            window->close();
+            state.save();
+        }
+        QCOMPARE(store.value("window:size"), QString("900x700"));
+        {
+            QQmlApplicationEngine engine;
+            QQuickWindow *window = open(engine);
+            QVERIFY(window);
+            QCOMPARE(window->size(), QSize(900, 700));
+            QCOMPARE(window->property("pane").toString(), QString("kev"));
+            QCOMPARE(window->visibility(), QWindow::Windowed);
+            // Filling the screen is kept as that, with the size it had before.
+            WindowState state(&store, window);
+            window->showMaximized();
+            QTRY_COMPARE(window->visibility(), QWindow::Maximized);
+            state.save();
+        }
+        QCOMPARE(store.value("window:size"), QString("900x700"));
+        QCOMPARE(WindowState::initial(&store).value("visibility").toInt(), int(QWindow::Maximized));
+        {
+            QQmlApplicationEngine engine;
+            QQuickWindow *window = open(engine);
+            QVERIFY(window);
+            QTRY_COMPARE(window->visibility(), QWindow::Maximized);
+        }
+        // Nothing a damaged store says is taken for a size or a pane.
+        store.setValue("window:size", "9x99999");
+        store.setValue("window:pane", "elsewhere");
+        store.setValue("window:maximized", "0");
+        QCOMPARE(WindowState::initial(&store), QVariantMap());
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
     void windowLoadsAndAnswersTheKeyboard() {
