@@ -253,6 +253,14 @@ void Store::prefixIds(const QString &kind, const QString &source, const QString 
     query.exec();
 }
 
+void Store::removeByIdPrefix(const QString &prefix) {
+    QSqlQuery query(QSqlDatabase::database(m_connection));
+    query.prepare("DELETE FROM items WHERE substr(id, 1, length(?)) = ?");
+    query.addBindValue(prefix);
+    query.addBindValue(prefix);
+    query.exec();
+}
+
 QString Store::value(const QString &key, const QString &fallback) const {
     QSqlQuery query(QSqlDatabase::database(m_connection));
     query.prepare("SELECT value FROM settings WHERE key = ?");
@@ -267,6 +275,25 @@ void Store::setValue(const QString &key, const QString &value) {
     query.addBindValue(key);
     query.addBindValue(value);
     query.exec();
+}
+
+void Store::removeValue(const QString &key) {
+    QSqlQuery query(QSqlDatabase::database(m_connection));
+    query.prepare("DELETE FROM settings WHERE key = ?");
+    query.addBindValue(key);
+    query.exec();
+}
+
+QStringList Store::keys(const QString &prefix) const {
+    QSqlQuery query(QSqlDatabase::database(m_connection));
+    query.prepare("SELECT key FROM settings WHERE substr(key, 1, length(?)) = ? ORDER BY key");
+    query.addBindValue(prefix);
+    query.addBindValue(prefix);
+    QStringList found;
+    if (query.exec())
+        while (query.next())
+            found << query.value(0).toString();
+    return found;
 }
 
 QStringList Store::list(const QString &key, const QStringList &fallback) const {

@@ -222,6 +222,15 @@ private slots:
         store.prefixIds("news", "THN", "thn ");
         QCOMPARE(store.items("news")[1].id, QString("thn https://a.example/1"));
         QCOMPARE(store.items("news").size(), 2);
+
+        // And everything under a prefix can be dropped, a wildcard in it
+        // meaning the character it is.
+        store.save({headline("th% https://c.example/1", 400)});
+        store.removeByIdPrefix("th% ");
+        QCOMPARE(store.items("news").size(), 2);
+        store.removeByIdPrefix("thn ");
+        QCOMPARE(store.items("news").size(), 1);
+        QCOMPARE(store.items("news")[0].id, QString("https://b.example/1"));
     }
 
     void keepsSettings() {
@@ -239,6 +248,15 @@ private slots:
         // An emptied list stays empty and does not come back as the fallback.
         QCOMPARE(store.list("topics", {"linux"}), QStringList());
         QCOMPARE(store.list("words"), (QStringList{"openssh", "it's"}));
+
+        // The keys under a prefix can be listed, and any one dropped.
+        store.setValue("epss:CVE-2026-2", "{}");
+        store.setValue("epss:CVE-2026-1", "{}");
+        QCOMPARE(store.keys("epss:"), (QStringList{"epss:CVE-2026-1", "epss:CVE-2026-2"}));
+        store.removeValue("epss:CVE-2026-1");
+        QCOMPARE(store.keys("epss:"), QStringList{"epss:CVE-2026-2"});
+        QCOMPARE(store.value("epss:CVE-2026-1", "gone"), QString("gone"));
+        QCOMPARE(store.keys("nothing:"), QStringList());
     }
 };
 

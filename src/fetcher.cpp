@@ -309,6 +309,12 @@ void Fetcher::setFeeds(const QStringList &urls) {
     for (auto it = m_sources.begin(); it != m_sources.end();) {
         if (it->id.startsWith("feed:") && !wanted.contains(it->id)) {
             setProblem(it->id, {});
+            // Nor is anything of it kept: its headlines, when it was last
+            // asked, what it answered with.
+            m_store->removeByIdPrefix(ownedBy(it->id));
+            for (const QString &about : {QString("asked:"), QString("blocked:"), QString("filled:"),
+                                         "etag:" + parsers + ":", "modified:" + parsers + ":"})
+                m_store->removeValue(about + it->id);
             it = m_sources.erase(it);
         } else {
             ++it;

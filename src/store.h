@@ -50,9 +50,14 @@ public:
     // Puts `prefix` before the id of every item of this kind and source that
     // does not start with it yet.
     void prefixIds(const QString &kind, const QString &source, const QString &prefix);
+    // Drops every item whose id starts with `prefix`.
+    void removeByIdPrefix(const QString &prefix);
 
     QString value(const QString &key, const QString &fallback = {}) const;
     void setValue(const QString &key, const QString &value);
+    void removeValue(const QString &key);
+    // The keys that start with `prefix`.
+    QStringList keys(const QString &prefix) const;
     QStringList list(const QString &key, const QStringList &fallback = {}) const;
     void setList(const QString &key, const QStringList &values);
 

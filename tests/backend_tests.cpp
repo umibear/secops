@@ -983,9 +983,17 @@ private slots:
         desk.backend->toggleSource("thn");
         desk.backend->toggleSource("oss");
         QCOMPARE(column(desk.backend->news(), "src").count("THN"), thn);
+        const QString feed = Fetcher::custom("https://blog.vendor.example/feed.atom").id;
+        QVERIFY(!desk.store.value("asked:" + feed).isEmpty());
         desk.backend->removeFeed("https://blog.vendor.example/feed.atom");
         QCOMPARE(desk.backend->news()->count(), before);
         QCOMPARE(desk.backend->feeds().size(), 0);
+        // Nothing of it is kept: not its headlines, nor when it was asked.
+        for (const Item &item : desk.store.items("news"))
+            QVERIFY(item.source != "VENDOR");
+        for (const char *about : {"asked:", "filled:", "blocked:"})
+            QCOMPARE(desk.store.value(about + feed), QString());
+        QCOMPARE(desk.store.keys("etag:").filter(feed) + desk.store.keys("modified:").filter(feed), QStringList());
 
         // Twenty is the most.
         for (int i = 0; i < 20; ++i)
