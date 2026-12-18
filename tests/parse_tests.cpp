@@ -247,6 +247,52 @@ private slots:
         QCOMPARE(items->at(5).extra.value("ransom").toBool(), true);
     }
 
+    void keepsWhatTheCatalogSaysAboutAFlaw() {
+        const auto items = Parse::kev(fixture("kev.json"));
+        QVERIFY(items.has_value());
+        const QJsonObject extra = items->first().extra;
+        QVERIFY(extra.value("about").toString().startsWith("Barracuda Email Security Gateway (ESG) contains an OS command"));
+        QVERIFY(extra.value("action").toString().startsWith("Apply mitigations"));
+        // A catalog entry is a paragraph, not a page.
+        const QByteArray longOne = "{\"vulnerabilities\":[{\"cveID\":\"CVE-2026-1000\",\"dateAdded\":\"2026-12-01\","
+                                   "\"vulnerabilityName\":\"x\",\"shortDescription\":\"" + QByteArray(5000, 'a') + "\"}]}";
+        QCOMPARE(Parse::kev(longOne)->first().extra.value("about").toString().size(), 1200);
+    }
+
+    void readsAnEpssScore() {
+        const auto score = Parse::epss(fixture("epss.json"), "CVE-2026-151754");
+        QVERIFY(score.has_value());
+        QCOMPARE(score->value("score").toDouble(), 0.94231);
+        QCOMPARE(score->value("percentile").toDouble(), 0.99876);
+        QCOMPARE(score->value("date").toString(), QString("2026-12-17"));
+        // Numbers written as numbers are the same numbers.
+        const auto plain = Parse::epss("{\"data\":[{\"cve\":\"cve-2026-1\",\"epss\":0.5,\"percentile\":1}]}", "CVE-2026-1");
+        QVERIFY(plain.has_value());
+        QCOMPARE(plain->value("score").toDouble(), 0.5);
+        QCOMPARE(plain->value("date").toString(), QString());
+    }
+
+    void epssOnABadDay() {
+        // FIRST leaves out a CVE it has no score for, and that is an answer.
+        const auto none = Parse::epss("{\"status\":\"OK\",\"total\":0,\"data\":[]}", "CVE-2026-151754");
+        QVERIFY(none.has_value());
+        QVERIFY(none->isEmpty());
+        // Another CVE's score is not this one's.
+        QVERIFY(Parse::epss(fixture("epss.json"), "CVE-2026-15175")->isEmpty());
+
+        QVERIFY(!Parse::epss("", "CVE-2026-151754").has_value());
+        QVERIFY(!Parse::epss("<html>Service unavailable</html>", "CVE-2026-151754").has_value());
+        QVERIFY(!Parse::epss("{\"data\":\"none\"}", "CVE-2026-151754").has_value());
+        QVERIFY(!Parse::epss(fixture("epss.json").left(150), "CVE-2026-151754").has_value());
+        for (const char *wrong : {"\"1.5\"", "\"-0.1\"", "\"high\"", "null", "\"nan\""}) {
+            const QByteArray body = "{\"data\":[{\"cve\":\"CVE-2026-151754\",\"epss\":" + QByteArray(wrong) + ",\"percentile\":\"0.5\"}]}";
+            QVERIFY2(!Parse::epss(body, "CVE-2026-151754").has_value(), wrong);
+        }
+        // A date that is not one is left out, not shown.
+        const auto odd = Parse::epss("{\"data\":[{\"cve\":\"CVE-2026-1\",\"epss\":\"0.1\",\"percentile\":\"0.2\",\"date\":\"<b>now</b>\"}]}", "CVE-2026-1");
+        QCOMPARE(odd->value("date").toString(), QString());
+    }
+
     void theKevCatalogOnABadDay() {
         QVERIFY(!Parse::kev({}).has_value());
         QVERIFY(!Parse::kev(errorPage).has_value());

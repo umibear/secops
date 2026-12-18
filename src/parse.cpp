@@ -22,6 +22,11 @@ QString clean(const QString &text) {
     return Parse::decodeEntities(text).simplified().left(maxTitle);
 }
 
+// A paragraph rather than a title: the same cleaning, more room.
+QString cleanText(const QString &text) {
+    return Parse::decodeEntities(text).simplified().left(1200);
+}
+
 // "Fri, 18 Dec 2026 11:34:58 +0530" as seconds since the epoch, or 0. Feeds
 // write UTC as a name, which Qt's RFC 2822 reader does not take.
 qint64 feedTime(const QString &text) {
@@ -229,6 +234,8 @@ std::optional<QList<Item>> Parse::kev(const QByteArray &json) {
             {"product", clean(entry.value("product").toString())},
             {"due", due.isValid() ? due.toString(Qt::ISODate) : QString()},
             {"ransom", entry.value("knownRansomwareCampaignUse").toString() == "Known"},
+            {"about", cleanText(entry.value("shortDescription").toString())},
+            {"action", cleanText(entry.value("requiredAction").toString())},
         };
         items << item;
     }
@@ -299,4 +306,28 @@ std::optional<int> Parse::onlineBotnetServers(const QByteArray &json) {
         if (server.toObject().value("status").toString() == "online")
             ++online;
     return online;
+}
+
+std::optional<QJsonObject> Parse::epss(const QByteArray &json, const QString &cve) {
+    const auto document = readJson(json);
+    if (!document || !document->object().value("data").isArray())
+        return std::nullopt;
+    static const QRegularExpression day("^[0-9]{4}-[0-9]{2}-[0-9]{2}");
+    for (const QJsonValue &value : document->object().value("data").toArray()) {
+        const QJsonObject entry = value.toObject();
+        if (entry.value("cve").toString().compare(cve, Qt::CaseInsensitive) != 0)
+            continue;
+        // FIRST writes both numbers as text; either way they are parts of one.
+        bool scored = false, ranked = false;
+        const double score = entry.value("epss").toVariant().toDouble(&scored);
+        const double percentile = entry.value("percentile").toVariant().toDouble(&ranked);
+        if (!scored || !ranked || !(score >= 0 && score <= 1) || !(percentile >= 0 && percentile <= 1))
+            return std::nullopt;
+        return QJsonObject{
+            {"score", score},
+            {"percentile", percentile},
+            {"date", day.match(entry.value("date").toString()).captured(0)},
+        };
+    }
+    return QJsonObject();
 }

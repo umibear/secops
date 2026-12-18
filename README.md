@@ -13,6 +13,9 @@ right now, the day's threat levels and the CTFs coming up.
   severity and whether a fix exists.
 - **Exploited in the wild**: CISA's catalog, newest first, with the date to
   patch by and a mark for ransomware use.
+- **A CVE's details**: what CISA says about it and asks to be done, how likely
+  FIRST's EPSS holds its exploitation, and every advisory, thread and headline
+  that names it, each a key away.
 - **Threat intel**: the SANS infocon level, the most attacked ports and the
   botnet servers online.
 - **CTFs** in the next two weeks, in your own time zone.
@@ -28,7 +31,9 @@ shows every pane at once; a narrow one shows one pane with tabs.
 | `↓` `↑` or `J` `K` | Move in the list |
 | `Home` `End` or `G` `Shift+G` | Go to the first or the last |
 | `Tab` `Shift+Tab`, `←` `→`, `1`–`5` | Change pane |
-| `Return` or `O` | Open in the browser, or unfold a group |
+| `Return` | Open in the browser, unfold a group, or show an exploited CVE's details |
+| `O` | Open in the browser |
+| `D` | Show the details of the CVE a row names |
 | `Space` | Mark read or unread |
 | `A` | Mark the whole pane read |
 | `/` | Search everything |
@@ -47,6 +52,7 @@ With the mouse, a click opens a row and a right click marks it read or unread.
 | Headlines | [oss-security](https://seclists.org/oss-sec/) | every 30 minutes | The list's RSS feed at seclists.org. |
 | Advisories | [GitHub Advisory Database](https://github.com/advisories) | hourly, per ecosystem turned on | CC BY 4.0. Each row opens its record there. |
 | Exploited | [CISA Known Exploited Vulnerabilities](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | hourly | CC0. SecOps is not endorsed by CISA. |
+| A CVE's details | [EPSS](https://www.first.org/epss) by FIRST | when a CVE's details are opened, once a day per CVE | Free to use, with attribution. See EPSS at https://www.first.org/epss. |
 | Intel | [SANS Internet Storm Center](https://isc.sans.edu) | every 30 to 60 minutes | CC BY-NC-SA 4.0. |
 | Intel | [Feodo Tracker](https://feodotracker.abuse.ch) by abuse.ch | hourly | CC0. |
 | CTFs | [CTFtime](https://ctftime.org) | every 3 hours | Its API. Each row opens the event there. |

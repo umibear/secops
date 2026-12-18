@@ -402,6 +402,7 @@ private slots:
         Store store(dir.filePath("secops.db"));
         FakeTransport network;
         network.serveFixtures();
+        network.answer("api.first.org/data/v1/epss?cve=CVE-2026-151754", fixture("epss.json"));
         const qint64 now = fixtureMorning();
         Backend backend(&store, &network, [now] { return now; });
         QList<QUrl> opened;
@@ -464,6 +465,36 @@ private slots:
         QTest::keyClick(window, Qt::Key_Down);
         QTest::keyClick(window, Qt::Key_O);
         QCOMPARE(opened.last(), QUrl("https://nvd.nist.gov/vuln/detail/CVE-2026-151754"));
+
+        // Return shows an exploited CVE's details, with FIRST's score. While
+        // they are open the keys belong to them: J moves among the links and
+        // not the list, Return opens one, and Q closes them, not the app.
+        auto *detail = window->findChild<QObject *>("detail");
+        QVERIFY(detail);
+        const int kevRow = kevList->property("currentIndex").toInt();
+        const int opens = opened.size();
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_VERIFY(detail->property("opened").toBool());
+        QCOMPARE(opened.size(), opens);
+        QCOMPARE(window->findChild<QObject *>("detailCve")->property("text").toString(), QString("CVE-2026-151754"));
+        QVERIFY(window->findChild<QObject *>("detailAbout")->property("text").toString().contains("OS command injection"));
+        QVERIFY(window->findChild<QObject *>("detailEpss")->property("text").toString().startsWith("94.2% likely"));
+        QTest::keyClick(window, Qt::Key_J);
+        QCOMPARE(kevList->property("currentIndex").toInt(), kevRow);
+        QCOMPARE(detail->property("current").toInt(), 0);
+        QTest::keyClick(window, Qt::Key_Return);
+        QCOMPARE(opened.size(), opens + 1);
+        QTest::keyClick(window, Qt::Key_Q);
+        QTRY_VERIFY(!detail->property("visible").toBool());
+        QVERIFY(backend.detail().isEmpty());
+        QVERIFY(window->isVisible());
+        // D shows them from any row that names a CVE, and Escape closes them.
+        QTest::keyClick(window, Qt::Key_D);
+        QTRY_VERIFY(detail->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!detail->property("visible").toBool());
+        QVERIFY(backend.detail().isEmpty());
+
         QTest::keyClick(window, Qt::Key_A);
         QCOMPARE(backend.unreadKev(), 0);
         QTest::keyClick(window, Qt::Key_Tab);

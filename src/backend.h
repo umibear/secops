@@ -50,6 +50,9 @@ class Backend : public QObject {
     Q_PROPERTY(QString portsDate READ portsDate NOTIFY intelChanged)
     Q_PROPERTY(int botnets READ botnets NOTIFY intelChanged)
 
+    // What is known about one CVE, while its details are open; empty otherwise.
+    Q_PROPERTY(QVariantMap detail READ detail NOTIFY detailChanged)
+
 public:
     // Tests hand in a store in a temp directory, a network that plays back
     // recorded answers, and a clock they move.
@@ -94,10 +97,21 @@ public:
     QVariantList ports() const { return m_ports; }
     QString portsDate() const { return m_portsDate; }
     int botnets() const { return m_botnets; }
+    QVariantMap detail() const { return m_detail; }
 
     // A pane is "news", "vulns", "kev" or "ctf"; an index is a row of its list.
-    // Opens the row's link and marks it read, or unfolds a row that holds several.
+    // What Return does to a row: unfolds one that holds several, shows an
+    // exploited CVE's details, opens any other row's link. The row is then read.
     Q_INVOKABLE void activate(const QString &pane, int index);
+    // Opens the row's link in the browser, whatever the row.
+    Q_INVOKABLE void openInBrowser(const QString &pane, int index);
+    // Shows what is known about the CVE a row names: its catalog entry, its
+    // advisories, where it was mentioned, and how likely FIRST's EPSS thinks
+    // its exploitation. False when the row names none.
+    Q_INVOKABLE bool showDetail(const QString &pane, int index);
+    Q_INVOKABLE void closeDetail();
+    // Opens one of the links the details list.
+    Q_INVOKABLE void openDetailLink(int index);
     Q_INVOKABLE void toggleRead(const QString &pane, int index);
     Q_INVOKABLE void markAllRead(const QString &pane);
     // The source's own page for a pane, "intel" included.
@@ -120,6 +134,7 @@ signals:
     void filtersChanged();
     void statusChanged();
     void intelChanged();
+    void detailChanged();
 
 private:
     RowModel *model(const QString &pane);
@@ -130,8 +145,11 @@ private:
     void rebuildCtf();
     void rebuildIntel();
     void scheduleNextFetch();
+    void buildDetail(const QString &cve);
+    void askEpss(const QString &cve);
 
     Store *m_store;
+    Transport *m_transport;
     Clock m_clock;
     Fetcher m_fetcher;
     std::function<void(const QUrl &)> m_open;
@@ -139,6 +157,10 @@ private:
     QTimer m_minute, m_due;
     bool m_active = false;
     bool m_started = false;
+    // Whether anything has been fetched since the app started: without that,
+    // as under --offline, a CVE's score is not asked for either.
+    bool m_fetching = false;
+    QVariantMap m_detail;
     qint64 m_now = 0;
 
     QString m_search;

@@ -33,7 +33,7 @@ ApplicationWindow {
     // Single keys are off while a text field has the keyboard, or typing a Q
     // into the search would quit.
     readonly property bool typing: searchField.activeFocus || filters.opened
-    readonly property bool keys: !typing && !help.opened
+    readonly property bool keys: !typing && !help.opened && !detail.opened
     readonly property bool searching: backend.search !== ""
 
     function step(by) {
@@ -47,6 +47,10 @@ ApplicationWindow {
             return
         if (how === "open")
             backend.activate(pane, list.currentIndex)
+        else if (how === "browser")
+            backend.openInBrowser(pane, list.currentIndex)
+        else if (how === "detail")
+            backend.showDetail(pane, list.currentIndex)
         else if (how === "read")
             backend.toggleRead(pane, list.currentIndex)
         else if (how === "down")
@@ -81,7 +85,9 @@ ApplicationWindow {
     Shortcut { sequence: "?"; enabled: !win.typing; onActivated: help.opened ? help.close() : help.open() }
     Shortcut { sequence: "Q"; enabled: win.keys; onActivated: Qt.quit() }
     Shortcut { sequence: "Space"; enabled: win.keys; onActivated: win.act("read") }
-    Shortcut { sequences: ["Return", "Enter", "O"]; enabled: win.keys; onActivated: win.act("open") }
+    Shortcut { sequences: ["Return", "Enter"]; enabled: win.keys; onActivated: win.act("open") }
+    Shortcut { sequence: "O"; enabled: win.keys; onActivated: win.act("browser") }
+    Shortcut { sequence: "D"; enabled: win.keys; onActivated: win.act("detail") }
     Shortcut { sequences: ["Down", "J"]; enabled: win.keys; onActivated: win.act("down") }
     Shortcut { sequences: ["Up", "K"]; enabled: win.keys; onActivated: win.act("up") }
     Shortcut { sequences: ["Home", "G"]; enabled: win.keys; onActivated: win.act("first") }
@@ -595,6 +601,23 @@ ApplicationWindow {
         }
     }
 
+    CveDetail {
+        id: detail
+        objectName: "detail"
+        rightToLeft: win.rightToLeft
+        onClosed: root.forceActiveFocus()
+    }
+    // The backend says which CVE is shown, so a click and a key open it alike.
+    Connections {
+        target: backend
+        function onDetailChanged() {
+            if (backend.detail.cve !== undefined)
+                detail.open()
+            else
+                detail.close()
+        }
+    }
+
     Popup {
         id: help
         objectName: "help"
@@ -621,7 +644,9 @@ ApplicationWindow {
                     { keys: "↓ ↑  J K", action: qsTr("Move in the list") },
                     { keys: "Home End  G ⇧G", action: qsTr("Go to the first or the last") },
                     { keys: "Tab  ← →  1–5", action: qsTr("Change pane") },
-                    { keys: "Return  O", action: qsTr("Open, or unfold a group") },
+                    { keys: "Return", action: qsTr("Open, unfold a group, or show an exploited CVE") },
+                    { keys: "O", action: qsTr("Open in the browser") },
+                    { keys: "D", action: qsTr("Show everything about the row's CVE") },
                     { keys: "Space", action: qsTr("Mark read or unread") },
                     { keys: "A", action: qsTr("Mark the whole pane read") },
                     { keys: "/", action: qsTr("Search everything") },

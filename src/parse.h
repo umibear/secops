@@ -37,5 +37,8 @@ std::optional<QString> infocon(const QByteArray &json);
 std::optional<QJsonArray> topPorts(const QByteArray &json);
 // How many of Feodo Tracker's botnet servers are online.
 std::optional<int> onlineBotnetServers(const QByteArray &json);
+// FIRST's EPSS answer for one CVE as {score, percentile, date}, the first two
+// from 0 to 1; an empty object when FIRST has no score for it.
+std::optional<QJsonObject> epss(const QByteArray &json, const QString &cve);
 
 } // namespace Parse

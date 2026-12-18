@@ -362,9 +362,206 @@ private slots:
         QCOMPARE(backend.kev()->get(1).value("flaw").toString(),
                  QString("Barracuda Email Security Gateway OS Command Injection Vulnerability"));
 
+        // Return shows what is known about it and marks it read; O goes
+        // straight to its record.
         backend.activate("kev", 0);
-        QCOMPARE(desk.opened, QList<QUrl>{QUrl("https://nvd.nist.gov/vuln/detail/CVE-2026-133146")});
+        QCOMPARE(desk.opened.size(), 0);
+        QCOMPARE(backend.detail().value("cve").toString(), QString("CVE-2026-133146"));
         QCOMPARE(backend.unreadKev(), 4);
+        backend.openInBrowser("kev", 1);
+        QCOMPARE(desk.opened, QList<QUrl>{QUrl("https://nvd.nist.gov/vuln/detail/CVE-2026-151754")});
+        QCOMPARE(backend.unreadKev(), 3);
+    }
+
+    // A headline and an advisory about the catalog's first CVE, and a
+    // headline about one whose number only starts the same.
+    static void plantMentions(Desk &desk) {
+        Item advisory;
+        advisory.id = "GHSA-aaaa-bbbb-cccc";
+        advisory.kind = "advisory";
+        advisory.source = "npm";
+        advisory.title = "Command injection in esg-client";
+        advisory.url = "https://github.com/advisories/GHSA-aaaa-bbbb-cccc";
+        advisory.time = desk.now - 3600;
+        advisory.extra = {{"cve", "CVE-2026-151754"}, {"sev", "critical"}, {"pkg", "esg-client"}, {"fixed", "2.0.1"}};
+        Item headline;
+        headline.id = "news:1";
+        headline.kind = "news";
+        headline.source = "THN";
+        headline.title = "Mail gateways attacked through cve-2026-151754";
+        headline.url = "https://thn.example/gateways.html";
+        headline.time = desk.now - 7200;
+        Item other = headline;
+        other.id = "news:2";
+        other.title = "A fix for CVE-2026-1517540 is out";
+        other.url = "https://thn.example/other.html";
+        Item thread;
+        thread.id = "oss:1";
+        thread.kind = "oss";
+        thread.source = "OSS-SEC";
+        thread.title = "CVE-2026-151754: command injection in a mail gateway";
+        thread.url = "https://seclists.org/oss-sec/2026/q4/1";
+        thread.time = desk.now - 600;
+        desk.store.save({advisory, headline, other, thread});
+    }
+
+    void showsWhatIsKnownAboutACve() {
+        Desk desk;
+        plantMentions(desk);
+        desk.network.answer("api.first.org/data/v1/epss?cve=CVE-2026-151754", fixture("epss.json"));
+        Backend &backend = *desk.backend;
+        QSignalSpy changed(&backend, &Backend::detailChanged);
+        QVERIFY(backend.detail().isEmpty());
+
+        const int row = rowOf(backend.kev(), "kev:CVE-2026-151754");
+        QVERIFY(!backend.kev()->get(row).value("read").toBool());
+        backend.activate("kev", row);
+        QVERIFY(changed.size() >= 1);
+        QVERIFY(backend.kev()->get(row).value("read").toBool());
+
+        const QVariantMap detail = backend.detail();
+        QCOMPARE(detail.value("cve").toString(), QString("CVE-2026-151754"));
+        const QVariantMap kev = detail.value("kev").toMap();
+        QCOMPARE(kev.value("vendor").toString(), QString("Barracuda Networks"));
+        QVERIFY(kev.value("about").toString().contains("OS command injection"));
+        QVERIFY(kev.value("action").toString().startsWith("Apply mitigations"));
+        QCOMPARE(kev.value("added").toString(), QString("2026-12-17"));
+        QCOMPARE(kev.value("due").toString(), QString("2026-12-20"));
+
+        // FIRST was asked once, for this CVE alone, and its answer is shown.
+        QCOMPARE(desk.network.asked("api.first.org/"), 1);
+        QCOMPARE(desk.network.asked("api.first.org/data/v1/epss?cve=CVE-2026-151754"), 1);
+        const QVariantMap epss = detail.value("epss").toMap();
+        QCOMPARE(epss.value("state").toString(), QString("known"));
+        QCOMPARE(epss.value("score").toDouble(), 0.94231);
+        QCOMPARE(epss.value("percentile").toDouble(), 0.99876);
+        QCOMPARE(epss.value("date").toString(), QString("2026-12-17"));
+
+        // Its record, its advisory, then where it was named, newest first;
+        // the CVE whose number is longer is another one.
+        const QVariantList links = detail.value("links").toList();
+        QStringList urls, kinds;
+        for (const QVariant &link : links) {
+            urls << link.toMap().value("url").toString();
+            kinds << link.toMap().value("kind").toString();
+        }
+        QCOMPARE(kinds, (QStringList{"nvd", "advisory", "oss", "news"}));
+        QCOMPARE(urls, (QStringList{"https://nvd.nist.gov/vuln/detail/CVE-2026-151754",
+                                    "https://github.com/advisories/GHSA-aaaa-bbbb-cccc",
+                                    "https://seclists.org/oss-sec/2026/q4/1", "https://thn.example/gateways.html"}));
+        QCOMPARE(links.at(1).toMap().value("pkg").toString(), QString("esg-client"));
+        QCOMPARE(links.at(1).toMap().value("rank").toInt(), 4);
+
+        backend.openDetailLink(1);
+        backend.openDetailLink(7);
+        backend.openDetailLink(-1);
+        QCOMPARE(desk.opened, QList<QUrl>{QUrl("https://github.com/advisories/GHSA-aaaa-bbbb-cccc")});
+
+        backend.closeDetail();
+        QVERIFY(backend.detail().isEmpty());
+        const int closed = changed.size();
+        backend.closeDetail();
+        QCOMPARE(changed.size(), closed);
+    }
+
+    void asksForAScoreOnceADay() {
+        Desk desk;
+        desk.network.answer("api.first.org/data/v1/epss", fixture("epss.json"));
+        Backend &backend = *desk.backend;
+        const int row = rowOf(backend.kev(), "kev:CVE-2026-151754");
+        backend.showDetail("kev", row);
+        backend.closeDetail();
+        backend.showDetail("kev", row);
+        QCOMPARE(desk.network.asked("api.first.org/"), 1);
+        QCOMPARE(backend.detail().value("epss").toMap().value("state").toString(), QString("known"));
+
+        // The app closed and opened the next day: the kept score shows, and a
+        // new one is asked for. No answer leaves the kept one in place.
+        desk.now += 86400 + 60;
+        desk.network.answer("api.first.org/data/v1/epss", "busy", 503);
+        desk.reopen();
+        desk.backend->refresh();
+        desk.backend->showDetail("kev", rowOf(desk.backend->kev(), "kev:CVE-2026-151754"));
+        QCOMPARE(desk.network.asked("api.first.org/"), 2);
+        const QVariantMap epss = desk.backend->detail().value("epss").toMap();
+        QCOMPARE(epss.value("state").toString(), QString("known"));
+        QCOMPARE(epss.value("score").toDouble(), 0.94231);
+    }
+
+    void saysWhenThereIsNoScore() {
+        Desk desk;
+        Backend &backend = *desk.backend;
+        const int row = rowOf(backend.kev(), "kev:CVE-2026-151754");
+        const auto state = [&] { return backend.detail().value("epss").toMap().value("state").toString(); };
+
+        // Nobody answers.
+        backend.showDetail("kev", row);
+        QCOMPARE(state(), QString("failed"));
+        // An error page that claims to be fine.
+        desk.network.answer("api.first.org/data/v1/epss", "<html>Maintenance</html>");
+        backend.showDetail("kev", row);
+        QCOMPARE(state(), QString("failed"));
+        // FIRST has not scored it, which is remembered for the day.
+        desk.network.answer("api.first.org/data/v1/epss", "{\"status\":\"OK\",\"total\":0,\"data\":[]}");
+        backend.showDetail("kev", row);
+        QCOMPARE(state(), QString("unknown"));
+        backend.showDetail("kev", row);
+        QCOMPARE(state(), QString("unknown"));
+        QCOMPARE(desk.network.asked("api.first.org/"), 3);
+    }
+
+    void asksNothingWhileOffline() {
+        // Filled, closed, and opened again without fetching, as --offline does.
+        Desk desk;
+        desk.reopen();
+        const int before = desk.network.requests.size();
+        QVERIFY(desk.backend->showDetail("kev", rowOf(desk.backend->kev(), "kev:CVE-2026-151754")));
+        QCOMPARE(desk.network.requests.size(), before);
+        QCOMPARE(desk.backend->detail().value("epss").toMap().value("state").toString(), QString("none"));
+        QVERIFY(!desk.backend->detail().value("kev").toMap().isEmpty());
+    }
+
+    void findsTheCveARowNames() {
+        Desk desk;
+        plantMentions(desk);
+        desk.backend->toggleTopic("linux");
+        desk.backend->toggleTopic("network");
+        desk.backend->toggleTopic("web");
+        desk.reopen();
+        desk.backend->refresh();
+        Backend &backend = *desk.backend;
+
+        // An advisory by its CVE; one without a CVE has no details.
+        const int vite = rowOf(backend.vulns(), "adv:npm:vite");
+        QVERIFY(backend.showDetail("vulns", vite));
+        QCOMPARE(backend.detail().value("cve").toString(), QString("CVE-2026-140097"));
+        // It is in no catalog, and its own advisory is listed.
+        QVERIFY(!backend.detail().contains("kev"));
+        QCOMPARE(backend.detail().value("links").toList().size(), 2);
+        backend.closeDetail();
+
+        // A headline by the CVE in its title, in capitals whatever it wrote.
+        const int headline = rowOf(backend.news(), "news:1");
+        QVERIFY(backend.showDetail("news", headline));
+        QCOMPARE(backend.detail().value("cve").toString(), QString("CVE-2026-151754"));
+        QVERIFY(backend.news()->get(rowOf(backend.news(), "news:1")).value("read").toBool());
+        backend.closeDetail();
+
+        // A row that names none opens nothing and stays unread.
+        int plain = -1;
+        for (int i = 0; i < backend.news()->count() && plain < 0; ++i) {
+            const QVariantMap row = backend.news()->get(i);
+            if (!row.value("group").toBool() && !row.value("title").toString().contains("CVE-", Qt::CaseInsensitive))
+                plain = i;
+        }
+        QVERIFY(plain >= 0);
+        const bool read = backend.news()->get(plain).value("read").toBool();
+        QVERIFY(!backend.showDetail("news", plain));
+        QVERIFY(backend.detail().isEmpty());
+        QCOMPARE(backend.news()->get(plain).value("read").toBool(), read);
+        QVERIFY(!backend.showDetail("ctf", 0));
+        QVERIFY(!backend.showDetail("kev", 999));
+        QVERIFY(!backend.showDetail("nowhere", 0));
     }
 
     void aSearchLooksThroughEverything() {
@@ -438,9 +635,22 @@ private slots:
         desk.reopen();
         QCOMPARE(desk.backend->kev()->count(), 1);
         desk.backend->activate("kev", 0);
+        desk.backend->openInBrowser("kev", 0);
         QCOMPARE(desk.opened.size(), 0);
         // It was still marked read: the row was acted on.
         QCOMPARE(desk.backend->unreadKev(), 0);
+
+        // A CVE's details build its links from the checked id, so a planted
+        // link is not among them either.
+        Item named = item;
+        named.id = "kev:CVE-2026-88888";
+        named.extra = {{"cve", "CVE-2026-88888"}};
+        desk.store.save({named});
+        desk.reopen();
+        desk.backend->activate("kev", rowOf(desk.backend->kev(), "kev:CVE-2026-88888"));
+        QCOMPARE(desk.backend->detail().value("links").toList().size(), 1);
+        desk.backend->openDetailLink(0);
+        QCOMPARE(desk.opened, QList<QUrl>{QUrl("https://nvd.nist.gov/vuln/detail/CVE-2026-88888")});
     }
 
     void keepsTheClockOnlyWhileActive() {

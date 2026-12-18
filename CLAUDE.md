@@ -94,6 +94,8 @@ Everything shown comes from the network, so all of it is handled as untrusted in
   handed on, and no source's data is committed.
 - What a source's licence asks is done where the data is shown: GitHub advisories
   open their record on github.com/advisories, CTFs open their CTFtime page.
+- A lookup is asked for what the user opened, one thing at a time, and kept for
+  a day: FIRST's EPSS API is for looking a score up, not for copying the scores.
 - Be a polite client: one fetch per source per interval, a timeout on every
   request, and back off on 403 and 429 rather than retry.
 - Requests say who is asking: `secops/<version>` and the repository's address,

@@ -5,7 +5,10 @@
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QPointer>
 #include <QRegularExpression>
+#include <QTimeZone>
+#include <QUrlQuery>
 #include <algorithm>
 
 #include "parse.h"
@@ -88,6 +91,23 @@ QList<QVariantMap> flatten(const QList<Entry> &entries) {
     return rows;
 }
 
+// The first CVE a text names, in capitals, or nothing.
+QString cveIn(const QString &text) {
+    static const QRegularExpression cve("\\bCVE-[0-9]{4}-[0-9]{4,}\\b", QRegularExpression::CaseInsensitiveOption);
+    return cve.match(text).captured(0).toUpper();
+}
+
+// Whether a text names this CVE, and not a longer one that starts the same.
+bool names(const QString &text, const QString &cve) {
+    static const QRegularExpression any("\\bCVE-[0-9]{4}-[0-9]{4,}\\b", QRegularExpression::CaseInsensitiveOption);
+    auto matches = any.globalMatch(text);
+    while (matches.hasNext()) {
+        if (matches.next().captured(0).compare(cve, Qt::CaseInsensitive) == 0)
+            return true;
+    }
+    return false;
+}
+
 int unread(const QList<Entry> &entries) {
     return std::count_if(entries.begin(), entries.end(), [](const Entry &e) { return !e.row.value("read").toBool(); });
 }
@@ -95,7 +115,7 @@ int unread(const QList<Entry> &entries) {
 } // namespace
 
 Backend::Backend(Store *store, Transport *transport, Clock clock, QObject *parent)
-    : QObject(parent), m_store(store),
+    : QObject(parent), m_store(store), m_transport(transport),
       m_clock(clock ? std::move(clock) : Clock([] { return QDateTime::currentSecsSinceEpoch(); })),
       m_fetcher(store, transport, m_clock), m_open([](const QUrl &url) { QDesktopServices::openUrl(url); }) {
     m_now = m_clock();
@@ -136,6 +156,7 @@ Backend::Backend(Store *store, Transport *transport, Clock clock, QObject *paren
 
 void Backend::start() {
     m_started = true;
+    m_fetching = true;
     m_fetcher.fetchDue();
     scheduleNextFetch();
 }
@@ -148,6 +169,7 @@ void Backend::scheduleNextFetch() {
 void Backend::refresh() {
     m_now = m_clock();
     emit nowChanged();
+    m_fetching = true;
     m_fetcher.fetchDue(true);
     if (m_started)
         scheduleNextFetch();
@@ -503,6 +525,17 @@ void Backend::activate(const QString &pane, int index) {
         rebuild(pane);
         return;
     }
+    // An exploited CVE's own link is only its NVD page, which its details
+    // list among everything else.
+    if (pane != "kev" || !showDetail(pane, index))
+        openInBrowser(pane, index);
+}
+
+void Backend::openInBrowser(const QString &pane, int index) {
+    RowModel *list = model(pane);
+    const QVariantMap row = list ? list->get(index) : QVariantMap();
+    if (row.isEmpty())
+        return;
     const QString url = row.value("url").toString();
     m_store->setRead(row.value("ids").toStringList(), true);
     rebuild(pane);
@@ -615,4 +648,141 @@ void Backend::toggleAllSeverities() {
     m_store->setValue("allSeverities", m_allSeverities ? "1" : "0");
     emit filtersChanged();
     rebuildVulns();
+}
+
+bool Backend::showDetail(const QString &pane, int index) {
+    RowModel *list = model(pane);
+    const QVariantMap row = list ? list->get(index) : QVariantMap();
+    // A row says which CVE it is about in one of these, most certain first.
+    QString cve;
+    for (const char *field : {"cve", "id", "title"}) {
+        if (cve.isEmpty())
+            cve = cveIn(row.value(field).toString());
+    }
+    if (cve.isEmpty())
+        return false;
+    // A row that is one thing has been looked at; one that holds several has not.
+    if (!row.value("group").toBool()) {
+        m_store->setRead(row.value("ids").toStringList(), true);
+        rebuild(pane);
+    }
+    buildDetail(cve);
+    return true;
+}
+
+void Backend::closeDetail() {
+    if (m_detail.isEmpty())
+        return;
+    m_detail.clear();
+    emit detailChanged();
+}
+
+void Backend::openDetailLink(int index) {
+    const QVariantList links = m_detail.value("links").toList();
+    if (index < 0 || index >= links.size())
+        return;
+    const QString url = links.at(index).toMap().value("url").toString();
+    if (Parse::isWebUrl(url))
+        m_open(QUrl(url));
+}
+
+void Backend::buildDetail(const QString &cve) {
+    QVariantMap detail{{"cve", cve}};
+    // Everything the details can open, the NVD's page first. The window
+    // writes the words for that one, since they are not anyone's title.
+    QVariantList links{QVariantMap{{"kind", "nvd"}, {"url", "https://nvd.nist.gov/vuln/detail/" + cve}}};
+
+    // The store finds candidates by text; each is then checked for this very CVE.
+    for (const Item &item : m_store->items("kev", 0, cve)) {
+        if (item.extra.value("cve").toString().compare(cve, Qt::CaseInsensitive) != 0)
+            continue;
+        detail.insert("kev", QVariantMap{
+                                 {"vendor", item.extra.value("vendor").toString()},
+                                 {"product", item.extra.value("product").toString()},
+                                 {"title", item.title},
+                                 {"about", item.extra.value("about").toString()},
+                                 {"action", item.extra.value("action").toString()},
+                                 {"added", QDateTime::fromSecsSinceEpoch(item.time, QTimeZone::UTC).date().toString(Qt::ISODate)},
+                                 {"due", item.extra.value("due").toString()},
+                                 {"ransom", item.extra.value("ransom").toBool()},
+                             });
+        break;
+    }
+    for (const Item &item : m_store->items("advisory", 0, cve)) {
+        if (item.extra.value("cve").toString().compare(cve, Qt::CaseInsensitive) != 0)
+            continue;
+        const QString severity = item.extra.value("sev").toString();
+        links << QVariantMap{
+            {"kind", "advisory"},
+            {"source", ecosystemLabel(item.source)},
+            {"pkg", item.extra.value("pkg").toString()},
+            {"title", item.title},
+            {"sev", severity},
+            {"rank", rank(severity)},
+            {"fixed", item.extra.value("fixed").toString()},
+            {"url", item.url},
+            {"t", item.time},
+        };
+    }
+    QList<Item> mentions;
+    for (const char *kind : {"news", "oss"}) {
+        for (const Item &item : m_store->items(kind, 0, cve)) {
+            if (names(item.title, cve))
+                mentions << item;
+        }
+    }
+    std::stable_sort(mentions.begin(), mentions.end(), [](const Item &a, const Item &b) { return a.time > b.time; });
+    for (const Item &item : std::as_const(mentions)) {
+        links << QVariantMap{
+            {"kind", item.kind},   {"source", item.source}, {"tint", tint(item.source)},
+            {"title", item.title}, {"url", item.url},       {"t", item.time},
+        };
+    }
+    detail.insert("links", links);
+
+    // A score is FIRST's for a day; an older one is shown while a new one is asked for.
+    const QJsonObject kept = QJsonDocument::fromJson(m_store->value("epss:" + cve).toUtf8()).object();
+    const bool fresh = !kept.isEmpty() && m_clock() - kept.value("at").toInteger() < day;
+    QVariantMap epss = kept.toVariantMap();
+    epss.insert("state", kept.isEmpty() ? "none" : kept.contains("score") ? "known" : "unknown");
+    const bool ask = !fresh && m_fetching;
+    if (ask && kept.isEmpty())
+        epss.insert("state", "asking");
+    detail.insert("epss", epss);
+
+    // Shown before FIRST is asked: its answer is written into what is shown.
+    m_detail = detail;
+    emit detailChanged();
+    if (ask)
+        askEpss(cve);
+}
+
+void Backend::askEpss(const QString &cve) {
+    Request request;
+    request.url = QUrl("https://api.first.org/data/v1/epss");
+    request.url.setQuery(QUrlQuery{{"cve", cve}});
+    request.timeoutMs = 15000;
+    // The answer may come after the window has gone.
+    m_transport->get(request, [self = QPointer<Backend>(this), cve](const Response &response) {
+        if (!self)
+            return;
+        const auto score = response.status == 200 ? Parse::epss(response.body, cve) : std::nullopt;
+        QVariantMap epss;
+        if (score) {
+            QJsonObject kept = *score;
+            kept.insert("at", self->m_clock());
+            self->m_store->setValue("epss:" + cve, QString::fromUtf8(QJsonDocument(kept).toJson(QJsonDocument::Compact)));
+            epss = kept.toVariantMap();
+            epss.insert("state", kept.contains("score") ? "known" : "unknown");
+        } else {
+            // What was known before still is; with nothing known, say it failed.
+            epss = self->m_detail.value("epss").toMap();
+            if (epss.value("state") == "asking")
+                epss.insert("state", "failed");
+        }
+        if (self->m_detail.value("cve") != cve)
+            return;
+        self->m_detail.insert("epss", epss);
+        emit self->detailChanged();
+    });
 }

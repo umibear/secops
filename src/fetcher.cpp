@@ -14,7 +14,7 @@ const int minute = 60, hour = 3600, day = 86400;
 
 // Stored validators belong to the parsers that read their bodies. A change to
 // what a parser keeps raises this, so every source is read in full once more.
-const QString parsers = "1";
+const QString parsers = "2";
 
 } // namespace
 
