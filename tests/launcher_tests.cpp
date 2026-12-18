@@ -1,0 +1,99 @@
+#include <QTemporaryDir>
+#include <QtTest>
+
+#include "launcher.h"
+
+class LauncherTests : public QObject {
+    Q_OBJECT
+
+    static QByteArray read(const QString &path) {
+        QFile file(path);
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    }
+
+private slots:
+    void writesAnEntryThatRunsTheFile() {
+        QTemporaryDir dir;
+        const QString program = "/opt/apps/SecOps-0.1.0-x86_64.AppImage";
+        QCOMPARE(Launcher::install(dir.path(), program), QString());
+
+        const QStringList entry = QString::fromUtf8(read(dir.path() + "/applications/secops.desktop")).split('\n');
+        QCOMPARE(entry.first(), QString("[Desktop Entry]"));
+        QVERIFY(entry.contains("Name=SecOps"));
+        QVERIFY(entry.contains("Icon=secops"));
+        QVERIFY(entry.contains("Exec=" + program));
+        // A launcher hides the entry once the file has gone.
+        QVERIFY(entry.contains("TryExec=" + program));
+        QCOMPARE(entry.filter(QRegularExpression("^Exec=")).size(), 1);
+
+        // The icon is the app's own.
+        const QByteArray icon = read(dir.path() + "/icons/hicolor/scalable/apps/secops.svg");
+        QVERIFY(!icon.isEmpty());
+        QCOMPARE(icon, read(":/secops.svg"));
+
+        // Again, as after downloading a newer version elsewhere.
+        QCOMPARE(Launcher::install(dir.path(), "/opt/apps/SecOps-0.2.0-x86_64.AppImage"), QString());
+        QVERIFY(read(dir.path() + "/applications/secops.desktop").contains("Exec=/opt/apps/SecOps-0.2.0-x86_64.AppImage\n"));
+    }
+
+    void quotesAPathALauncherWouldSplit() {
+        QCOMPARE(Launcher::quoted("/usr/bin/secops"), QString("/usr/bin/secops"));
+        QCOMPARE(Launcher::quoted("/home/a b/SecOps.AppImage"), QString("\"/home/a b/SecOps.AppImage\""));
+        QCOMPARE(Launcher::quoted("/a/$HOME/`x`/\"q\""), QString("\"/a/\\$HOME/\\`x\\`/\\\"q\\\"\""));
+        QCOMPARE(Launcher::quoted("/a/100%/secops"), QString("/a/100%%/secops"));
+        QCOMPARE(Launcher::quoted("/a/it's/secops"), QString("\"/a/it's/secops\""));
+
+        QTemporaryDir dir;
+        QCOMPARE(Launcher::install(dir.path(), "/home/a b/Sec\\Ops.AppImage"), QString());
+        const QByteArray entry = read(dir.path() + "/applications/secops.desktop");
+        // Quoted for the launcher, and its backslashes doubled once more for the file.
+        QVERIFY(entry.contains("Exec=\"/home/a b/Sec\\\\\\\\Ops.AppImage\"\n"));
+        QVERIFY(entry.contains("TryExec=/home/a b/Sec\\\\Ops.AppImage\n"));
+    }
+
+    void refusesWhatCannotBeAnEntry() {
+        QTemporaryDir dir;
+        QVERIFY(!Launcher::install(dir.path(), "/tmp/a\nExec=evil").isEmpty());
+        QVERIFY(!Launcher::install(dir.path(), "secops").isEmpty());
+        QVERIFY(!Launcher::install({}, "/usr/bin/secops").isEmpty());
+        QVERIFY(!QFileInfo::exists(dir.path() + "/applications/secops.desktop"));
+
+        // Somewhere that cannot be written is said, not passed over.
+        QFile blocker(dir.path() + "/applications");
+        QVERIFY(blocker.open(QIODevice::WriteOnly));
+        blocker.close();
+        QVERIFY(!Launcher::install(dir.path(), "/usr/bin/secops").isEmpty());
+    }
+
+    void takesItOutAgain() {
+        QTemporaryDir dir;
+        // Nothing there is nothing wrong.
+        QCOMPARE(Launcher::uninstall(dir.path()), QString());
+
+        QCOMPARE(Launcher::install(dir.path(), "/usr/bin/secops"), QString());
+        QVERIFY(QDir(dir.path()).mkpath("applications") && QFile::copy(":/secops.svg", dir.path() + "/applications/other.desktop"));
+        QCOMPARE(Launcher::uninstall(dir.path()), QString());
+        QVERIFY(!QFileInfo::exists(dir.path() + "/applications/secops.desktop"));
+        QVERIFY(!QFileInfo::exists(dir.path() + "/icons/hicolor/scalable/apps/secops.svg"));
+        // Only its own two files.
+        QVERIFY(QFileInfo::exists(dir.path() + "/applications/other.desktop"));
+    }
+
+    void runsTheAppImageItCameFrom() {
+        QTemporaryDir dir;
+        const QString image = dir.path() + "/SecOps.AppImage";
+        QFile file(image);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.close();
+        qputenv("APPIMAGE", image.toUtf8());
+        QCOMPARE(Launcher::program(), image);
+        // A name left behind by something else is not believed.
+        qputenv("APPIMAGE", "/nowhere/SecOps.AppImage");
+        QCOMPARE(Launcher::program(), QCoreApplication::applicationFilePath());
+        qunsetenv("APPIMAGE");
+        QCOMPARE(Launcher::program(), QCoreApplication::applicationFilePath());
+    }
+};
+
+QTEST_MAIN(LauncherTests)
+#include "launcher_tests.moc"

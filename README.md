@@ -66,6 +66,7 @@ window.
 ```sh
 secops             # the briefing
 secops --offline   # what is stored, fetching nothing
+secops --install   # add this file to the app launcher; --uninstall removes it
 ```
 
 The database is `~/.local/share/secops/secops.db`. Nothing else is written, and
@@ -81,7 +82,12 @@ from 2022 or later (glibc 2.35: Ubuntu 22.04, Debian 12, Fedora 36).
 ```sh
 chmod +x SecOps-*.AppImage
 ./SecOps-*.AppImage
+./SecOps-*.AppImage --install     # add it to the app launcher, with its icon
 ```
+
+`--install` writes a launcher entry under `~/.local/share` that runs the file
+where it is, so run it again after moving the file or downloading a newer one.
+`--uninstall` removes the entry.
 
 **Arch and Omarchy**: build from source as below; `cmake --install` puts it in
 the app launcher.

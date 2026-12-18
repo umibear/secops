@@ -8,12 +8,14 @@
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QTextStream>
 #include <QTimer>
 #include <QUrl>
 #include <algorithm>
 
 #include "appearance.h"
 #include "backend.h"
+#include "launcher.h"
 #include "store.h"
 #include "theme.h"
 #include "translator.h"
@@ -21,9 +23,9 @@
 
 int main(int argc, char *argv[]) {
     // QGuiApplication gives up without a display before it has seen the
-    // arguments, and these two need no window.
+    // arguments, and these need no window.
     for (int i = 1; i < argc; ++i)
-        for (const char *option : {"--help", "-h", "--help-all", "--version", "-v"})
+        for (const char *option : {"--help", "-h", "--help-all", "--version", "-v", "--install", "--uninstall"})
             if (qstrcmp(argv[i], option) == 0)
                 qputenv("QT_QPA_PLATFORM", "offscreen");
 
@@ -37,7 +39,25 @@ int main(int argc, char *argv[]) {
     arguments.addVersionOption();
     const QCommandLineOption offline("offline", "Show what is stored and fetch nothing.");
     arguments.addOption(offline);
+    const QCommandLineOption install("install", "Add SecOps to the app launcher, running this file.");
+    const QCommandLineOption uninstall("uninstall", "Take SecOps out of the app launcher again.");
+    arguments.addOption(install);
+    arguments.addOption(uninstall);
     arguments.process(app);
+
+    if (arguments.isSet(install) || arguments.isSet(uninstall)) {
+        const QString directory = Launcher::dataDirectory();
+        const QString problem = arguments.isSet(install) ? Launcher::install(directory, Launcher::program())
+                                                         : Launcher::uninstall(directory);
+        QTextStream out(problem.isEmpty() ? stdout : stderr);
+        if (!problem.isEmpty())
+            out << problem << '\n';
+        else if (arguments.isSet(install))
+            out << "SecOps is in the app launcher and runs " << Launcher::program() << '\n';
+        else
+            out << "SecOps is out of the app launcher\n";
+        return problem.isEmpty() ? 0 : 1;
+    }
 
     // Matches the window to secops.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon. The compiled-in copy covers

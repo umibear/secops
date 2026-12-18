@@ -1,6 +1,7 @@
 <RCC>
     <qresource prefix="/">
         <file>Main.qml</file>
+        <file alias="secops.desktop">../share/secops.desktop</file>
         <file>BriefPane.qml</file>
         <file>RowList.qml</file>
         <file>RowFrame.qml</file>

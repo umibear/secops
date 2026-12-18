@@ -2,7 +2,7 @@
 Type=Application
 Name=SecOps
 Comment=Security briefing: news, advisories, exploited CVEs, threat intel and CTFs
-Exec=secops %f
+Exec=secops
 Icon=secops
 Terminal=false
 Categories=Utility;
