@@ -216,6 +216,7 @@ private:
     void scheduleNextFetch();
     void buildDetail(const QString &cve);
     void askEpss(const QString &cve);
+    void forgetOldScores();
 
     Store *m_store;
     Transport *m_transport;

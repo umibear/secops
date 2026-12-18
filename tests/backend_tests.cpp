@@ -733,6 +733,24 @@ private slots:
         QCOMPARE(desk.network.asked("api.first.org/"), 3);
     }
 
+    void forgetsAScoreNobodyHasOpenedInAWeek() {
+        Desk desk;
+        desk.network.answer("api.first.org/data/v1/epss", fixture("epss.json"));
+        desk.backend->showDetail("kev", rowOf(desk.backend->kev(), "kev:CVE-2026-151754"));
+        QCOMPARE(desk.store.keys("epss:"), QStringList{"epss:CVE-2026-151754"});
+
+        // Started again within the week, it is still there to show.
+        desk.now += 6 * 86400;
+        desk.reopen();
+        desk.backend->start();
+        QCOMPARE(desk.store.keys("epss:"), QStringList{"epss:CVE-2026-151754"});
+
+        desk.now += 2 * 86400;
+        desk.reopen();
+        desk.backend->start();
+        QCOMPARE(desk.store.keys("epss:"), QStringList());
+    }
+
     void leavesFirstAloneWhenToldToSlowDown() {
         Desk desk;
         Backend &backend = *desk.backend;

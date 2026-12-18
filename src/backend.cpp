@@ -174,8 +174,20 @@ Backend::Backend(Store *store, Transport *transport, Clock clock, QObject *paren
 void Backend::start() {
     m_started = true;
     m_fetching = true;
+    forgetOldScores();
     m_fetcher.fetchDue();
     scheduleNextFetch();
+}
+
+// A score is asked for again once it is a day old, and shown meanwhile. One
+// that has not been asked for in a week is no longer kept.
+void Backend::forgetOldScores() {
+    const qint64 now = m_clock();
+    for (const QString &key : m_store->keys("epss:")) {
+        const qint64 at = QJsonDocument::fromJson(m_store->value(key).toUtf8()).object().value("at").toInteger();
+        if (now - at > 7 * day)
+            m_store->removeValue(key);
+    }
 }
 
 void Backend::scheduleNextFetch() {
