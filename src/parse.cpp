@@ -238,7 +238,8 @@ std::optional<QList<Item>> Parse::ossSecurity(const QByteArray &xml) {
 }
 
 std::optional<QList<Item>> Parse::advisories(const QByteArray &json, const QString &ecosystem) {
-    static const QRegularExpression ghsa("^GHSA(?:-[a-z0-9]{4}){3}$");
+    // \z and not $, which would let a line break follow the id.
+    static const QRegularExpression ghsa("^GHSA(?:-[a-z0-9]{4}){3}\\z");
     static const QStringList severities{"critical", "high", "medium", "low"};
     const auto document = readJson(json);
     if (!document || !document->isArray())
@@ -270,7 +271,8 @@ std::optional<QList<Item>> Parse::advisories(const QByteArray &json, const QStri
 }
 
 std::optional<QList<Item>> Parse::kev(const QByteArray &json) {
-    static const QRegularExpression cve("^CVE-[0-9]{4}-[0-9]{4,}$");
+    // A CVE's number has four digits or more; twelve is far past any there is.
+    static const QRegularExpression cve("^CVE-[0-9]{4}-[0-9]{4,12}\\z");
     const auto document = readJson(json);
     if (!document || !document->object().value("vulnerabilities").isArray())
         return std::nullopt;
@@ -398,7 +400,7 @@ std::optional<QString> Parse::release(const QByteArray &json) {
     if (!document)
         return std::nullopt;
     // Only what could be one of this app's versions is taken for one.
-    static const QRegularExpression version("^v?([0-9]{1,4}(?:\\.[0-9]{1,4}){1,3})$");
+    static const QRegularExpression version("^v?([0-9]{1,4}(?:\\.[0-9]{1,4}){1,3})\\z");
     const QRegularExpressionMatch tag = version.match(document->object().value("tag_name").toString());
     if (!tag.hasMatch())
         return std::nullopt;

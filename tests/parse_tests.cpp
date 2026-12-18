@@ -261,9 +261,11 @@ private slots:
         QVERIFY(!Parse::advisories(json("{'message': 'API rate limit exceeded'}"), "npm").has_value());
         QVERIFY(!Parse::advisories(fixture("advisories-npm.json").left(900), "npm").has_value());
 
-        // An id that is not an advisory's, no fix, and a severity GitHub does not use.
+        // Ids that are not an advisory's, one of them for a line break after
+        // it, then no fix and a severity GitHub does not use.
         const auto items = Parse::advisories(
             json("[{'ghsa_id': '../../evil', 'summary': 'x', 'published_at': '2026-12-16T17:26:37Z'},"
+                 " {'ghsa_id': 'GHSA-aaaa-bbbb-dddd\\n', 'summary': 'x', 'published_at': '2026-12-16T17:26:37Z'},"
                  " {'ghsa_id': 'GHSA-aaaa-bbbb-cccc', 'summary': 'No fix yet', 'severity': 'URGENT',"
                  "  'published_at': '2026-12-16T17:26:37Z', 'html_url': 'javascript:alert(1)',"
                  "  'vulnerabilities': [{'package': {'name': 'left-pad'}, 'first_patched_version': null}]}]"),
@@ -478,6 +480,9 @@ private slots:
         const auto items = Parse::kev(json("{'vulnerabilities': ["
                                            "{'cveID': 'CVE-2026-1/../../x', 'dateAdded': '2026-12-17'},"
                                            "{'cveID': 'CVE-2026-12345', 'dateAdded': 'not a date'},"
+                                           // An id is the id and nothing after it, of a length one could be.
+                                           "{'cveID': 'CVE-2026-12346\\n', 'dateAdded': '2026-12-17'},"
+                                           "{'cveID': 'CVE-2026-1234567890123', 'dateAdded': '2026-12-17'},"
                                            "{'cveID': 'CVE-2026-12345', 'dateAdded': '2026-12-17', 'dueDate': 'soon'}"
                                            "]}"));
         QVERIFY(items.has_value());
