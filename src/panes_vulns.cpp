@@ -51,12 +51,20 @@ Panes::Vulns Panes::vulns(const Store &store, const View &view) {
                 worst = rank(severity);
                 worstSeverity = severity;
             }
-            entry.children << QVariantMap{
-                {"key", item.id},  {"kind", "advisory"}, {"child", true},        {"group", false},
-                {"open", false},   {"title", item.title}, {"url", item.url},     {"t", item.time},
-                {"read", item.read}, {"sev", severity},  {"rank", rank(severity)}, {"id", cve.isEmpty() ? item.id : cve},
-                {"fixed", fixed},  {"ids", QStringList{item.id}},
-                {"watched", watching.match(package + ' ' + item.title).hasMatch()},
+            entry.children << Row{
+                .key = item.id,
+                .kind = "advisory",
+                .title = item.title,
+                .url = item.url,
+                .t = item.time,
+                .read = item.read,
+                .watched = watching.match(package + ' ' + item.title).hasMatch(),
+                .ids = {item.id},
+                .child = true,
+                .sev = severity,
+                .rank = rank(severity),
+                .id = cve.isEmpty() ? item.id : cve,
+                .fixed = fixed,
             };
             watched = watched || watching.match(item.title).hasMatch();
         }
@@ -71,15 +79,23 @@ Panes::Vulns Panes::vulns(const Store &store, const View &view) {
             if (cves.size() > 1)
                 about += " +" + QString::number(cves.size() - 1);
             entry.row = {
-                {"key", key},        {"kind", "advisory"},   {"vendor", true},
-                {"eco", ecosystemLabel(newest.source)},      {"pkg", name},
-                {"by", Fetcher::vendorName(newest.source)},  {"title", newest.title},
-                {"url", newest.url}, {"t", newest.time},     {"sev", worstSeverity},
-                {"rank", worst},     {"cve", cve},           {"id", about == name ? QString() : about},
-                {"fixed", QString()}, {"count", 1},          {"unfixed", 0},
-                {"ids", ids},        {"unread", unreadItems}, {"read", unreadItems == 0},
-                {"group", false},    {"open", false},        {"child", false},
-                {"watched", watched || watching.match(Fetcher::vendorName(newest.source)).hasMatch()},
+                .key = key,
+                .kind = "advisory",
+                .title = newest.title,
+                .url = newest.url,
+                .t = newest.time,
+                .read = unreadItems == 0,
+                .watched = watched || watching.match(Fetcher::vendorName(newest.source)).hasMatch(),
+                .ids = ids,
+                .count = 1,
+                .unread = unreadItems,
+                .sev = worstSeverity,
+                .rank = worst,
+                .cve = cve,
+                .eco = ecosystemLabel(newest.source),
+                .pkg = name,
+                .id = about == name ? QString() : about,
+                .by = Fetcher::vendorName(newest.source),
             };
             entry.children.clear();
             if (!leftOut(view, entry.row))
@@ -87,26 +103,25 @@ Panes::Vulns Panes::vulns(const Store &store, const View &view) {
             continue;
         }
         entry.row = {
-            {"key", key},
-            {"kind", "advisory"},
-            {"eco", ecosystemLabel(newest.source)},
-            {"pkg", newest.extra.value("pkg").toString()},
-            {"title", newest.title},
-            {"url", newest.url},
-            {"t", newest.time},
-            {"sev", worstSeverity},
-            {"rank", worst},
-            {"id", cve.isEmpty() ? newest.id : cve},
-            {"fixed", newest.extra.value("fixed").toString()},
-            {"count", int(items.size())},
-            {"unfixed", unfixed},
-            {"ids", ids},
-            {"unread", unreadItems},
-            {"read", unreadItems == 0},
-            {"group", several},
-            {"open", several && view.unfolded.contains(key)},
-            {"child", false},
-            {"watched", watched},
+            .key = key,
+            .kind = "advisory",
+            .title = newest.title,
+            .url = newest.url,
+            .t = newest.time,
+            .read = unreadItems == 0,
+            .watched = watched,
+            .ids = ids,
+            .group = several,
+            .open = several && view.unfolded.contains(key),
+            .count = int(items.size()),
+            .unread = unreadItems,
+            .sev = worstSeverity,
+            .rank = worst,
+            .eco = ecosystemLabel(newest.source),
+            .pkg = package,
+            .id = cve.isEmpty() ? newest.id : cve,
+            .fixed = newest.extra.value("fixed").toString(),
+            .unfixed = unfixed,
         };
         if (!leftOut(view, entry.row, entry.children))
             entries << entry;

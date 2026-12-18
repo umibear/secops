@@ -20,22 +20,22 @@ RowFrame {
         }
         Badge {
             text: (frame.row.sev || "?").toUpperCase()
-            fill: Format.severityColor(frame.row.rank || 0, theme.colors)
+            fill: Format.severityColor(frame.row.rank, theme.colors)
         }
         PlainLabel {
             visible: !frame.row.child
-            text: frame.row.eco || ""
+            text: frame.row.eco
             color: theme.accent
             font.pixelSize: Math.round(11 * theme.textScale)
             font.bold: true
         }
         PlainLabel {
             Layout.fillWidth: true
-            text: frame.row.child ? frame.row.id : frame.row.pkg || ""
+            text: frame.row.child ? frame.row.id : frame.row.pkg
             font.bold: !frame.row.child
         }
         Badge {
-            visible: frame.row.watched === true
+            visible: frame.row.watched
             text: qsTr("WATCHED")
             fill: theme.colors.cyan
         }
@@ -68,10 +68,10 @@ RowFrame {
     PlainLabel {
         Layout.fillWidth: true
         font.pixelSize: Math.round(11 * theme.textScale)
-        color: frame.row.vendor === true ? theme.colors.muted
+        color: frame.row.by !== "" ? theme.colors.muted
              : (frame.row.group ? frame.row.unfixed > 0 : frame.row.fixed === "") ? theme.colors.red : theme.colors.muted
         // A vendor's advisory names its CVEs and whose it is.
-        text: frame.row.vendor === true ? (frame.row.id !== "" ? frame.row.id + " · " : "") + frame.row.by
+        text: frame.row.by !== "" ? (frame.row.id !== "" ? frame.row.id + " · " : "") + frame.row.by
             : frame.row.group
             ? qsTr("%Ln advisories", "", frame.row.count) + " · "
               + (frame.row.unfixed > 0 ? qsTr("%Ln without a fix", "", frame.row.unfixed) : qsTr("all fixed"))

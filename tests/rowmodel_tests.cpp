@@ -1,4 +1,7 @@
 #include <QAbstractItemModelTester>
+#include <QDir>
+#include <QFile>
+#include <QRegularExpression>
 #include <QSignalSpy>
 #include <QtTest>
 
@@ -6,17 +9,17 @@
 
 namespace {
 
-QList<QVariantMap> rows(const QStringList &keys, const QString &read = {}) {
-    QList<QVariantMap> list;
+QList<Row> rows(const QStringList &keys, const QString &read = {}) {
+    QList<Row> list;
     for (const QString &key : keys)
-        list << QVariantMap{{"key", key}, {"read", read.contains(key)}};
+        list << Row{.key = key, .read = read.contains(key)};
     return list;
 }
 
 QStringList keys(const RowModel &model) {
     QStringList list;
-    for (const QVariantMap &row : model.rows())
-        list << row.value("key").toString();
+    for (const Row &row : model.rows())
+        list << row.key;
     return list;
 }
 
@@ -30,9 +33,9 @@ private slots:
         RowModel model;
         model.setRows(rows({"a", "b"}));
         QCOMPARE(model.roleNames().value(RowModel::RowRole), QByteArray("row"));
-        QCOMPARE(model.data(model.index(1), RowModel::RowRole).toMap().value("key").toString(), QString("b"));
-        QCOMPARE(model.get(0).value("key").toString(), QString("a"));
-        QVERIFY(model.get(5).isEmpty());
+        QCOMPARE(model.data(model.index(1), RowModel::RowRole).value<Row>().key, QString("b"));
+        QCOMPARE(model.get(0).key, QString("a"));
+        QCOMPARE(model.get(5), Row());
         QCOMPARE(model.indexOf("b"), 1);
         QCOMPARE(model.indexOf("z"), -1);
     }
@@ -48,7 +51,7 @@ private slots:
         model.setRows(rows({"a", "b", "c"}, "b"));
         QCOMPARE(changed.size(), 1);
         QCOMPARE(changed.first().first().toModelIndex().row(), 1);
-        QCOMPARE(model.get(1).value("read").toBool(), true);
+        QCOMPARE(model.get(1).read, true);
         QCOMPARE(reset.size(), 0);
         QCOMPARE(count.size(), 0);
 
@@ -84,7 +87,7 @@ private slots:
         // Some go, some come, one changes, all at once.
         model.setRows(rows({"w", "x", "e", "g"}, "e"));
         QCOMPARE(keys(model), (QStringList{"w", "x", "e", "g"}));
-        QCOMPARE(model.get(2).value("read").toBool(), true);
+        QCOMPARE(model.get(2).read, true);
         QCOMPARE(reset.size(), 0);
     }
 
@@ -109,6 +112,26 @@ private slots:
         // A key that repeats cannot be merged; the rows are taken as given.
         model.setRows(rows({"a", "a", "b"}));
         QCOMPARE(keys(model), (QStringList{"a", "a", "b"}));
+    }
+
+    // The window reads a row's fields by name, and a name that is not one of
+    // them would read as nothing there rather than fail.
+    void theWindowReadsOnlyFieldsARowHas() {
+        static const QRegularExpression read("\\brow\\.([A-Za-z_][A-Za-z0-9_]*)");
+        int reads = 0;
+        const QStringList files = QDir(":/").entryList({"*.qml"});
+        for (const QString &file : files) {
+            QFile source(":/" + file);
+            QVERIFY(source.open(QIODevice::ReadOnly));
+            auto found = read.globalMatch(QString::fromUtf8(source.readAll()));
+            while (found.hasNext()) {
+                const QByteArray field = found.next().captured(1).toUtf8();
+                QVERIFY2(Row::staticMetaObject.indexOfProperty(field.constData()) >= 0,
+                         qPrintable(file + " reads row." + field + ", which no row has"));
+                ++reads;
+            }
+        }
+        QVERIFY2(reads > 50, "the row delegates were not found among the resources");
     }
 };
 

@@ -43,13 +43,13 @@ const QStringList &Panes::topics() {
 }
 
 // Whether a row is read and the lists are leaving those out.
-bool Panes::leftOut(const View &view, const QVariantMap &row, const QList<QVariantMap> &children) {
-    if (!view.unreadOnly || !view.search.isEmpty() || !row.value("read").toBool())
+bool Panes::leftOut(const View &view, const Row &row, const QList<Row> &children) {
+    if (!view.unreadOnly || !view.search.isEmpty() || !row.read)
         return false;
-    if (view.lingering.contains(row.value("key").toString()))
+    if (view.lingering.contains(row.key))
         return false;
     return std::none_of(children.begin(), children.end(),
-                        [&view](const QVariantMap &child) { return view.lingering.contains(child.value("key").toString()); });
+                        [&view](const Row &child) { return view.lingering.contains(child.key); });
 }
 
 Panes::News Panes::news(const Store &store, const View &view) {
@@ -77,12 +77,17 @@ Panes::News Panes::news(const Store &store, const View &view) {
             continue;
         Entry entry;
         entry.row = {
-            {"key", item.id},      {"kind", "news"},      {"src", item.source},
-            {"tint", tint(item.source)}, {"title", item.title}, {"url", item.url},
-            {"t", item.time},      {"read", item.read},   {"ids", QStringList{item.id}},
-            {"group", false},      {"open", false},       {"child", false},
-            {"own", own.contains(item.source)},
+            .key = item.id,
+            .kind = "news",
+            .title = item.title,
+            .url = item.url,
+            .t = item.time,
+            .read = item.read,
+            .ids = {item.id},
+            .src = item.source,
+            .tint = tint(item.source),
         };
+        entry.own = own.contains(item.source);
         entry.text = item.title.toLower();
         entries << entry;
     }
@@ -138,38 +143,43 @@ Panes::News Panes::news(const Store &store, const View &view) {
             ids << newest.item.id;
             texts << thread.toLower();
             unreadThreads += newest.item.read ? 0 : 1;
-            entry.children << QVariantMap{
-                {"key", newest.item.id}, {"kind", "oss"},           {"child", true},
-                {"group", false},        {"open", false},           {"title", thread},
-                {"url", newest.item.url}, {"t", newest.item.time},  {"read", newest.item.read},
-                {"sev", newest.item.extra.value("sev").toString()}, {"rank", newest.rank},
-                {"replies", int(threads[thread].size()) - 1},       {"ids", QStringList{newest.item.id}},
+            entry.children << Row{
+                .key = newest.item.id,
+                .kind = "oss",
+                .title = thread,
+                .url = newest.item.url,
+                .t = newest.item.time,
+                .read = newest.item.read,
+                .ids = {newest.item.id},
+                .child = true,
+                .sev = newest.item.extra.value("sev").toString(),
+                .rank = newest.rank,
+                .replies = int(threads[thread].size()) - 1,
             };
         }
         const bool several = threadOrder.size() > 1;
         const QString first = threadOrder.first();
         entry.row = {
-            {"key", key},
-            {"kind", "oss"},
-            {"src", "OSS-SEC"},
-            {"tint", "blue"},
-            {"title", first},
-            {"project", posts.first().project},
-            {"rest", restOf.match(first).captured(1)},
-            {"cves", int(cves.size())},
-            {"count", int(threadOrder.size())},
-            {"replies", int(posts.size() - threadOrder.size())},
-            {"url", posts.first().item.url},
-            {"t", posts.first().item.time},
-            {"sev", worst.item.extra.value("sev").toString()},
-            {"score", worst.item.extra.value("score").toString()},
-            {"rank", worst.rank},
-            {"ids", ids},
-            {"unread", unreadThreads},
-            {"read", unreadThreads == 0},
-            {"group", several},
-            {"open", several && view.unfolded.contains(key)},
-            {"child", false},
+            .key = key,
+            .kind = "oss",
+            .title = first,
+            .url = posts.first().item.url,
+            .t = posts.first().item.time,
+            .read = unreadThreads == 0,
+            .ids = ids,
+            .group = several,
+            .open = several && view.unfolded.contains(key),
+            .count = int(threadOrder.size()),
+            .unread = unreadThreads,
+            .sev = worst.item.extra.value("sev").toString(),
+            .rank = worst.rank,
+            .src = "OSS-SEC",
+            .tint = "blue",
+            .score = worst.item.extra.value("score").toString(),
+            .replies = int(posts.size() - threadOrder.size()),
+            .project = posts.first().project,
+            .rest = restOf.match(first).captured(1),
+            .cves = int(cves.size()),
         };
         entry.text = texts.join(' ');
         entries << entry;
@@ -181,9 +191,9 @@ Panes::News Panes::news(const Store &store, const View &view) {
     // of the threads in it.
     const QRegularExpression watching = Watch::pattern(view.words);
     for (Entry &entry : entries) {
-        entry.row.insert("watched", watching.match(entry.text).hasMatch());
-        for (QVariantMap &child : entry.children)
-            child.insert("watched", watching.match(child.value("title").toString()).hasMatch());
+        entry.row.watched = watching.match(entry.text).hasMatch();
+        for (Row &child : entry.children)
+            child.watched = watching.match(child.title).hasMatch();
     }
 
     // The topics and the user's own words pick the headlines; the mailing
@@ -195,15 +205,14 @@ Panes::News Panes::news(const Store &store, const View &view) {
     if (!searching && !words.isEmpty()) {
         const QRegularExpression wanted = Watch::pattern(words);
         entries.removeIf([&](const Entry &entry) {
-            return entry.row.value("kind") != "oss" && !entry.row.value("own").toBool()
-                   && !wanted.match(entry.text).hasMatch();
+            return entry.row.kind != "oss" && !entry.own && !wanted.match(entry.text).hasMatch();
         });
     }
 
     entries.removeIf([&view](const Entry &entry) { return leftOut(view, entry.row, entry.children); });
 
     std::stable_sort(entries.begin(), entries.end(), [](const Entry &a, const Entry &b) {
-        return a.row.value("t").toLongLong() > b.row.value("t").toLongLong();
+        return a.row.t > b.row.t;
     });
     if (entries.size() > most)
         entries.resize(most);
@@ -212,7 +221,7 @@ Panes::News Panes::news(const Store &store, const View &view) {
     built.unread = unread(entries);
     built.watched = watchedUnread(entries);
     built.fresh = std::count_if(entries.begin(), entries.end(), [now](const Entry &entry) {
-        return !entry.row.value("read").toBool() && entry.row.value("t").toLongLong() > now - day;
+        return !entry.row.read && entry.row.t > now - day;
     });
     built.rows = flatten(entries);
     return built;

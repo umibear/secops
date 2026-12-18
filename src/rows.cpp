@@ -4,24 +4,24 @@
 #include <QRegularExpression>
 #include <algorithm>
 
-QList<QVariantMap> Rows::flatten(const QList<Entry> &entries) {
-    QList<QVariantMap> rows;
+QList<Row> Rows::flatten(const QList<Entry> &entries) {
+    QList<Row> rows;
     for (const Entry &entry : entries) {
         rows << entry.row;
-        if (entry.row.value("open").toBool())
+        if (entry.row.open)
             rows << entry.children;
     }
     return rows;
 }
 
 int Rows::unread(const QList<Entry> &entries) {
-    return std::count_if(entries.begin(), entries.end(), [](const Entry &e) { return !e.row.value("read").toBool(); });
+    return std::count_if(entries.begin(), entries.end(), [](const Entry &e) { return !e.row.read; });
 }
 
 // Unread rows that are on the watchlist.
 int Rows::watchedUnread(const QList<Entry> &entries) {
     return std::count_if(entries.begin(), entries.end(), [](const Entry &e) {
-        return e.row.value("watched").toBool() && !e.row.value("read").toBool();
+        return e.row.watched && !e.row.read;
     });
 }
 

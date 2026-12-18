@@ -4,8 +4,8 @@
 #include <QSet>
 #include <QString>
 #include <QStringList>
-#include <QVariantMap>
 
+#include "row.h"
 #include "store.h"
 
 // Each pane's list, built from the store and from what the user has chosen.
@@ -28,7 +28,7 @@ struct View {
 };
 
 struct News {
-    QList<QVariantMap> rows;
+    QList<Row> rows;
     int headlines = 0; // before the topics chose among them
     int shown = 0;
     int unread = 0;
@@ -37,13 +37,13 @@ struct News {
 };
 
 struct Vulns {
-    QList<QVariantMap> rows;
+    QList<Row> rows;
     int unread = 0;
     int watched = 0;
 };
 
 struct Kev {
-    QList<QVariantMap> rows;
+    QList<Row> rows;
     int unread = 0;
     int watched = 0;
     int week = 0;  // added to the catalog in the last seven days
@@ -60,9 +60,9 @@ Vulns vulns(const Store &store, const View &view);
 // The exploited CVEs added in the last three months.
 Kev kev(const Store &store, const View &view);
 // The CTFs that are not over, soonest first.
-QList<QVariantMap> ctfs(const Store &store, const View &view);
+QList<Row> ctfs(const Store &store, const View &view);
 
 // Whether a row is read and the lists are leaving those out.
-bool leftOut(const View &view, const QVariantMap &row, const QList<QVariantMap> &children = {});
+bool leftOut(const View &view, const Row &row, const QList<Row> &children = {});
 
 } // namespace Panes

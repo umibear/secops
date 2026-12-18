@@ -19,18 +19,18 @@ RowFrame {
         }
         PlainLabel {
             visible: !frame.row.child
-            text: frame.row.src || ""
+            text: frame.row.src
             color: theme.colors[frame.row.tint] || theme.foreground
             font.pixelSize: Math.round(11 * theme.textScale)
             font.bold: true
         }
         Badge {
-            visible: (frame.row.rank || 0) > 0
-            text: ((frame.row.sev || "") + (frame.row.score ? " " + frame.row.score : "")).toUpperCase()
-            fill: Format.severityColor(frame.row.rank || 0, theme.colors)
+            visible: frame.row.rank > 0
+            text: (frame.row.sev + (frame.row.score ? " " + frame.row.score : "")).toUpperCase()
+            fill: Format.severityColor(frame.row.rank, theme.colors)
         }
         Badge {
-            visible: frame.row.watched === true
+            visible: frame.row.watched
             text: qsTr("WATCHED")
             fill: theme.colors.cyan
         }
@@ -40,8 +40,8 @@ RowFrame {
             font.pixelSize: Math.round(11 * theme.textScale)
         }
         Label {
-            visible: (frame.row.replies || 0) > 0
-            text: qsTr("+%Ln replies", "", frame.row.replies || 0)
+            visible: frame.row.replies > 0
+            text: qsTr("+%Ln replies", "", frame.row.replies)
             color: theme.colors.muted
             font.pixelSize: Math.round(11 * theme.textScale)
         }

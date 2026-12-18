@@ -32,10 +32,12 @@ struct Desk {
     }
 };
 
-QStringList column(RowModel *model, const QString &name) {
-    QStringList values;
-    for (const QVariantMap &row : model->rows())
-        values << row.value(name).toString();
+// One field of every row of a list.
+template <typename Field>
+QList<Field> column(RowModel *model, Field Row::*field) {
+    QList<Field> values;
+    for (const Row &row : model->rows())
+        values << row.*field;
     return values;
 }
 
@@ -88,24 +90,24 @@ private slots:
 
         // A headline shows for a word of a topic that is on, as a whole word:
         // "Firewall" is on network, and "Hackers" is not "rce".
-        const QStringList titles = column(backend.news(), "title");
+        const QStringList titles = column(backend.news(), &Row::title);
         QVERIFY(titles.contains("Vendor Warns of Exploitation Attempts Against Its Firewall Management Console"));
         QVERIFY(!titles.contains("Regulator Fines a Video App a Record €1.91 Billion Over Its Design"));
         QVERIFY(backend.headlinesShown() < backend.headlines());
         // The mailing list always shows.
-        QCOMPARE(column(backend.news(), "kind").count("oss"), 11);
+        QCOMPARE(column(backend.news(), &Row::kind).count("oss"), 11);
 
         for (const QString &topic : backend.topics())
             backend.toggleTopic(topic);
         QCOMPARE(backend.topics(), QStringList());
         QCOMPARE(backend.headlinesShown(), 29);
-        QVERIFY(column(backend.news(), "title").contains("Regulator Fines a Video App a Record €1.91 Billion Over Its Design"));
+        QVERIFY(column(backend.news(), &Row::title).contains("Regulator Fines a Video App a Record €1.91 Billion Over Its Design"));
 
         // Newest first, whatever feed it came from.
         qint64 last = std::numeric_limits<qint64>::max();
-        for (const QVariantMap &row : backend.news()->rows()) {
-            QVERIFY(row.value("t").toLongLong() <= last);
-            last = row.value("t").toLongLong();
+        for (const Row &row : backend.news()->rows()) {
+            QVERIFY(row.t <= last);
+            last = row.t;
         }
         backend.toggleTopic("no such topic");
         QCOMPARE(backend.topics(), QStringList());
@@ -121,7 +123,7 @@ private slots:
         QVERIFY(backend.addWord("  Video App "));
         QCOMPARE(backend.words(), QStringList{"video app"});
         QCOMPARE(filters.size(), 1);
-        QCOMPARE(column(backend.news(), "kind").count("news"), 1);
+        QCOMPARE(column(backend.news(), &Row::kind).count("news"), 1);
 
         // Not twice, and not something a headline could not be matched by.
         QVERIFY(!backend.addWord("video app"));
@@ -131,7 +133,7 @@ private slots:
         QVERIFY(!backend.addWord(QString(41, 'a')));
         // A dot in a word is a dot.
         QVERIFY(backend.addWord("1.91"));
-        QCOMPARE(column(backend.news(), "kind").count("news"), 1);
+        QCOMPARE(column(backend.news(), &Row::kind).count("news"), 1);
 
         backend.removeWord("video app");
         backend.removeWord("1.91");
@@ -143,32 +145,32 @@ private slots:
         Desk desk;
         Backend &backend = *desk.backend;
         // Fifteen posts: two threads with replies, and one project with two CVEs.
-        QCOMPARE(column(backend.news(), "kind").count("oss"), 11);
+        QCOMPARE(column(backend.news(), &Row::kind).count("oss"), 11);
 
         // A reply and its post are one row, which is not a group.
-        const QVariantMap node = backend.news()->get(rowOf(backend.news(), "oss:node.js 26 is vulnerable to rce"));
-        QCOMPARE(node.value("title").toString(), QString("Node.js 26 is vulnerable to RCE"));
-        QCOMPARE(node.value("replies").toInt(), 1);
-        QCOMPARE(node.value("group").toBool(), false);
-        QCOMPARE(node.value("src").toString(), QString("OSS-SEC"));
+        const Row node = backend.news()->get(rowOf(backend.news(), "oss:node.js 26 is vulnerable to rce"));
+        QCOMPARE(node.title, QString("Node.js 26 is vulnerable to RCE"));
+        QCOMPARE(node.replies, 1);
+        QCOMPARE(node.group, false);
+        QCOMPARE(node.src, QString("OSS-SEC"));
         // Its link is the newest post's: the reply.
-        QCOMPARE(node.value("ids").toStringList().size(), 1);
+        QCOMPARE(node.ids.size(), 1);
 
-        const QVariantMap wrap = backend.news()->get(rowOf(backend.news(), dirtyWrap));
-        QCOMPARE(wrap.value("replies").toInt(), 2);
-        QCOMPARE(wrap.value("group").toBool(), false);
+        const Row wrap = backend.news()->get(rowOf(backend.news(), dirtyWrap));
+        QCOMPARE(wrap.replies, 2);
+        QCOMPARE(wrap.group, false);
 
         // Two CVEs of one project are one row that unfolds, as bad as its worst.
-        const QVariantMap group = backend.news()->get(rowOf(backend.news(), jena));
-        QCOMPARE(group.value("group").toBool(), true);
-        QCOMPARE(group.value("open").toBool(), false);
-        QCOMPARE(group.value("project").toString(), QString("Apache Jena Fuseki"));
-        QCOMPARE(group.value("cves").toInt(), 2);
-        QCOMPARE(group.value("count").toInt(), 2);
-        QCOMPARE(group.value("sev").toString(), QString("critical"));
-        QCOMPARE(group.value("rank").toInt(), 4);
-        QCOMPARE(group.value("unread").toInt(), 2);
-        QCOMPARE(group.value("rest").toString(), QString("SHACL SERVICE check bypass in Fuseki 6.3.0"));
+        const Row group = backend.news()->get(rowOf(backend.news(), jena));
+        QCOMPARE(group.group, true);
+        QCOMPARE(group.open, false);
+        QCOMPARE(group.project, QString("Apache Jena Fuseki"));
+        QCOMPARE(group.cves, 2);
+        QCOMPARE(group.count, 2);
+        QCOMPARE(group.sev, QString("critical"));
+        QCOMPARE(group.rank, 4);
+        QCOMPARE(group.unread, 2);
+        QCOMPARE(group.rest, QString("SHACL SERVICE check bypass in Fuseki 6.3.0"));
     }
 
     void unfoldsAGroupInPlace() {
@@ -181,13 +183,13 @@ private slots:
         backend.activate("news", at);
         QCOMPARE(desk.opened.size(), 0);
         QCOMPARE(backend.news()->count(), before + 2);
-        QCOMPARE(backend.news()->get(at).value("open").toBool(), true);
-        const QVariantMap child = backend.news()->get(at + 1);
-        QCOMPARE(child.value("child").toBool(), true);
-        QCOMPARE(child.value("title").toString(),
+        QCOMPARE(backend.news()->get(at).open, true);
+        const Row child = backend.news()->get(at + 1);
+        QCOMPARE(child.child, true);
+        QCOMPARE(child.title,
                  QString("CVE-2026-150738: Apache Jena Fuseki: SHACL SERVICE check bypass in Fuseki 6.3.0"));
-        QCOMPARE(child.value("sev").toString(), QString("important"));
-        QCOMPARE(backend.news()->get(at + 2).value("sev").toString(), QString("critical"));
+        QCOMPARE(child.sev, QString("important"));
+        QCOMPARE(backend.news()->get(at + 2).sev, QString("critical"));
         // The list was added to, not built again, so it keeps its place.
         QCOMPARE(reset.size(), 0);
 
@@ -195,13 +197,13 @@ private slots:
         backend.activate("news", at + 1);
         QCOMPARE(desk.opened.size(), 1);
         QCOMPARE(desk.opened.first().host(), QString("seclists.org"));
-        QCOMPARE(backend.news()->get(at + 1).value("read").toBool(), true);
-        QCOMPARE(backend.news()->get(at).value("unread").toInt(), 1);
-        QCOMPARE(backend.news()->get(at).value("read").toBool(), false);
+        QCOMPARE(backend.news()->get(at + 1).read, true);
+        QCOMPARE(backend.news()->get(at).unread, 1);
+        QCOMPARE(backend.news()->get(at).read, false);
 
         backend.activate("news", at);
         QCOMPARE(backend.news()->count(), before);
-        QCOMPARE(backend.news()->get(at).value("open").toBool(), false);
+        QCOMPARE(backend.news()->get(at).open, false);
     }
 
     void opensAHeadlineAndRemembersItWasRead() {
@@ -222,20 +224,20 @@ private slots:
 
         backend.activate("news", at);
         QCOMPARE(desk.opened, QList<QUrl>{QUrl(link)});
-        QCOMPARE(backend.news()->get(at).value("read").toBool(), true);
+        QCOMPARE(backend.news()->get(at).read, true);
         QCOMPARE(backend.unreadNews(), unread - 1);
 
         backend.toggleRead("news", at);
-        QCOMPARE(backend.news()->get(at).value("read").toBool(), false);
+        QCOMPARE(backend.news()->get(at).read, false);
         backend.toggleRead("news", at);
 
         // Read stays read when the feed is fetched again, and after a restart.
         desk.now += 3600;
         backend.refresh();
-        QCOMPARE(backend.news()->get(rowOf(backend.news(), key)).value("read").toBool(), true);
+        QCOMPARE(backend.news()->get(rowOf(backend.news(), key)).read, true);
         desk.reopen();
         QCOMPARE(desk.backend->topics(), QStringList());
-        QCOMPARE(desk.backend->news()->get(rowOf(desk.backend->news(), key)).value("read").toBool(), true);
+        QCOMPARE(desk.backend->news()->get(rowOf(desk.backend->news(), key)).read, true);
 
         // Nothing happens for a row that is not there, or a pane that is not one.
         desk.backend->activate("news", 9999);
@@ -252,7 +254,7 @@ private slots:
         QCOMPARE(backend.unreadNews(), 0);
         QCOMPARE(backend.fresh(), 0);
         // The groups' folded posts are read too.
-        QCOMPARE(backend.news()->get(rowOf(backend.news(), jena)).value("unread").toInt(), 0);
+        QCOMPARE(backend.news()->get(rowOf(backend.news(), jena)).unread, 0);
         // Only that list.
         QCOMPARE(backend.unreadKev(), 5);
 
@@ -294,20 +296,20 @@ private slots:
         QVERIFY(backend.unreadOnly());
         QCOMPARE(changed.count(), 1);
         QCOMPARE(backend.kev()->count(), 5);
-        QCOMPARE(column(backend.kev(), "read").count("true"), 0);
+        QCOMPARE(column(backend.kev(), &Row::read).count(true), 0);
         QCOMPARE(backend.news()->count(), backend.unreadNews());
         QCOMPARE(backend.vulns()->count(), backend.unreadVulns());
 
         // A row read while they are left out keeps its place, read, and can
         // be brought back; the next fetch asked for takes it away.
-        const QString first = backend.kev()->get(0).value("key").toString();
+        const QString first = backend.kev()->get(0).key;
         backend.toggleRead("kev", 0);
         QCOMPARE(backend.kev()->count(), 5);
-        QCOMPARE(backend.kev()->get(0).value("key").toString(), first);
-        QCOMPARE(backend.kev()->get(0).value("read").toBool(), true);
+        QCOMPARE(backend.kev()->get(0).key, first);
+        QCOMPARE(backend.kev()->get(0).read, true);
         QCOMPARE(backend.unreadKev(), 4);
         backend.openInBrowser("news", 0);
-        QCOMPARE(backend.news()->get(0).value("read").toBool(), true);
+        QCOMPARE(backend.news()->get(0).read, true);
         backend.refresh();
         QCOMPARE(backend.kev()->count(), 4);
         QVERIFY(backend.kev()->indexOf(first) < 0);
@@ -336,7 +338,7 @@ private slots:
         Backend &backend = *desk.backend;
         const QString key = "oss:apache pinot 1.6.1 fixes 24 vulnerabilities including code execution and authorization bypasses";
         backend.toggleRead("news", rowOf(backend.news(), key));
-        QCOMPARE(backend.news()->get(rowOf(backend.news(), key)).value("read").toBool(), true);
+        QCOMPARE(backend.news()->get(rowOf(backend.news(), key)).read, true);
 
         desk.now += 1800;
         desk.network.answer(
@@ -346,11 +348,11 @@ private slots:
             "<description>Severity: high</description><pubDate>Fri, 18 Dec 2026 08:10:00 GMT</pubDate>"
             "</item></channel></rss>");
         backend.refresh();
-        const QVariantMap row = backend.news()->get(rowOf(backend.news(), key));
-        QCOMPARE(row.value("read").toBool(), false);
-        QCOMPARE(row.value("replies").toInt(), 1);
-        QCOMPARE(row.value("url").toString(), QString("https://seclists.org/oss-sec/2026/q4/1300"));
-        QCOMPARE(row.value("sev").toString(), QString("high"));
+        const Row row = backend.news()->get(rowOf(backend.news(), key));
+        QCOMPARE(row.read, false);
+        QCOMPARE(row.replies, 1);
+        QCOMPARE(row.url, QString("https://seclists.org/oss-sec/2026/q4/1300"));
+        QCOMPARE(row.sev, QString("high"));
         // The newest post put it at the top.
         QCOMPARE(rowOf(backend.news(), key), 0);
     }
@@ -363,14 +365,14 @@ private slots:
         QCOMPARE(backend.ecosystems(), (QStringList{"composer", "npm"}));
         QCOMPARE(backend.allSeverities(), false);
         QCOMPARE(backend.vulns()->count(), 3);
-        const QVariantMap vite = backend.vulns()->get(0);
-        QCOMPARE(vite.value("key").toString(), QString("adv:npm:vite"));
-        QCOMPARE(vite.value("eco").toString(), QString("NODE"));
-        QCOMPARE(vite.value("pkg").toString(), QString("vite"));
-        QCOMPARE(vite.value("sev").toString(), QString("critical"));
-        QCOMPARE(vite.value("id").toString(), QString("CVE-2026-140097"));
-        QCOMPARE(vite.value("fixed").toString(), QString("8.3.7"));
-        QCOMPARE(vite.value("group").toBool(), false);
+        const Row vite = backend.vulns()->get(0);
+        QCOMPARE(vite.key, QString("adv:npm:vite"));
+        QCOMPARE(vite.eco, QString("NODE"));
+        QCOMPARE(vite.pkg, QString("vite"));
+        QCOMPARE(vite.sev, QString("critical"));
+        QCOMPARE(vite.id, QString("CVE-2026-140097"));
+        QCOMPARE(vite.fixed, QString("8.3.7"));
+        QCOMPARE(vite.group, false);
         QCOMPARE(backend.unreadVulns(), 3);
 
         backend.toggleAllSeverities();
@@ -400,39 +402,39 @@ private slots:
         // Two advisories were fixed in the same release of one package.
         int at = -1;
         for (int i = 0; i < backend.vulns()->count(); ++i)
-            if (backend.vulns()->get(i).value("group").toBool())
+            if (backend.vulns()->get(i).group)
                 at = i;
         QVERIFY(at >= 0);
-        const QVariantMap group = backend.vulns()->get(at);
-        QCOMPARE(group.value("count").toInt(), 2);
-        QCOMPARE(group.value("unread").toInt(), 2);
-        QCOMPARE(group.value("unfixed").toInt(), 0);
-        QCOMPARE(group.value("sev").toString(), QString("high"));
+        const Row group = backend.vulns()->get(at);
+        QCOMPARE(group.count, 2);
+        QCOMPARE(group.unread, 2);
+        QCOMPARE(group.unfixed, 0);
+        QCOMPARE(group.sev, QString("high"));
 
         const int before = backend.vulns()->count();
         backend.activate("vulns", at);
         QCOMPARE(backend.vulns()->count(), before + 2);
-        QCOMPARE(backend.vulns()->get(at + 1).value("child").toBool(), true);
-        QCOMPARE(backend.vulns()->get(at + 1).value("fixed").toString(), QString("5.13.4"));
+        QCOMPARE(backend.vulns()->get(at + 1).child, true);
+        QCOMPARE(backend.vulns()->get(at + 1).fixed, QString("5.13.4"));
         backend.activate("vulns", at + 2);
         QCOMPARE(desk.opened.size(), 1);
         QVERIFY(desk.opened.first().toString().startsWith("https://github.com/advisories/GHSA-"));
-        QCOMPARE(backend.vulns()->get(at).value("unread").toInt(), 1);
+        QCOMPARE(backend.vulns()->get(at).unread, 1);
     }
 
     void showsExploitedCvesNewestFirst() {
         Desk desk;
         Backend &backend = *desk.backend;
-        const QVariantMap first = backend.kev()->get(0);
-        QCOMPARE(first.value("cve").toString(), QString("CVE-2026-133146"));
-        QCOMPARE(first.value("vendor").toString(), QString("Ping Identity"));
-        QCOMPARE(first.value("due").toString(), QString("2026-12-20"));
-        QCOMPARE(first.value("ransom").toBool(), false);
-        QCOMPARE(backend.kev()->get(5).value("ransom").toBool(), true);
+        const Row first = backend.kev()->get(0);
+        QCOMPARE(first.cve, QString("CVE-2026-133146"));
+        QCOMPARE(first.vendor, QString("Ping Identity"));
+        QCOMPARE(first.due, QString("2026-12-20"));
+        QCOMPARE(first.ransom, false);
+        QCOMPARE(backend.kev()->get(5).ransom, true);
         // The flaw's name without the vendor and product it starts with,
         // and whole when it does not start with them.
-        QCOMPARE(first.value("flaw").toString(), QString("Incomplete List of Disallowed Inputs Vulnerability"));
-        QCOMPARE(backend.kev()->get(1).value("flaw").toString(),
+        QCOMPARE(first.flaw, QString("Incomplete List of Disallowed Inputs Vulnerability"));
+        QCOMPARE(backend.kev()->get(1).flaw,
                  QString("Barracuda Email Security Gateway OS Command Injection Vulnerability"));
 
         // Return shows what is known about it and marks it read; O goes
@@ -501,9 +503,9 @@ private slots:
         Backend &backend = *desk.backend;
         const auto watched = [](RowModel *model) {
             QStringList keys;
-            for (const QVariantMap &row : model->rows())
-                if (row.value("watched").toBool())
-                    keys << row.value("key").toString();
+            for (const Row &row : model->rows())
+                if (row.watched)
+                    keys << row.key;
             return keys;
         };
         QCOMPARE(backend.watched(), 0);
@@ -521,7 +523,7 @@ private slots:
         QVERIFY(backend.addWord("racktables"));
         const QStringList threads = watched(backend.news());
         QCOMPARE(threads.size(), 1);
-        QVERIFY(backend.news()->get(rowOf(backend.news(), threads.first())).value("title").toString().contains("RackTables"));
+        QVERIFY(backend.news()->get(rowOf(backend.news(), threads.first())).title.contains("RackTables"));
         QCOMPARE(backend.watched(), 3);
         // A headline on the watchlist shows whatever the topics are.
         QVERIFY(backend.addWord("credential stealer"));
@@ -557,19 +559,19 @@ private slots:
         // A project's threads are one row, marked for the one that names it.
         int group = -1;
         for (int i = 0; i < backend.news()->count() && group < 0; ++i) {
-            const QVariantMap row = backend.news()->get(i);
-            if (row.value("group").toBool() && row.value("watched").toBool())
+            const Row row = backend.news()->get(i);
+            if (row.group && row.watched)
                 group = i;
         }
         QVERIFY(group >= 0);
         QCOMPARE(backend.watched(), 1);
         backend.activate("news", group);
         int marked = 0, children = 0;
-        for (const QVariantMap &row : backend.news()->rows()) {
-            if (!row.value("child").toBool())
+        for (const Row &row : backend.news()->rows()) {
+            if (!row.child)
                 continue;
             ++children;
-            marked += row.value("watched").toBool() ? 1 : 0;
+            marked += row.watched ? 1 : 0;
         }
         QVERIFY(children > 1);
         QCOMPARE(marked, 1);
@@ -599,7 +601,7 @@ private slots:
         desk.now += 3601;
         desk.network.answer(catalog, kevWith({"CVE-2026-160001"}, "Fortinet", "FortiOS", "2026-12-18"), 200, "\"2\"");
         desk.backend->refresh();
-        QCOMPARE(desk.backend->kev()->get(0).value("cve").toString(), QString("CVE-2026-160001"));
+        QCOMPARE(desk.backend->kev()->get(0).cve, QString("CVE-2026-160001"));
         QCOMPARE(notices.shown.size(), 0);
 
         // Behind other windows, it is told.
@@ -626,7 +628,7 @@ private slots:
         QCOMPARE(desk.backend->kev()->count(), before);
         desk.backend->reload();
         QCOMPARE(desk.backend->kev()->count(), before + 1);
-        QCOMPARE(desk.backend->kev()->get(0).value("cve").toString(), QString("CVE-2026-170000"));
+        QCOMPARE(desk.backend->kev()->get(0).cve, QString("CVE-2026-170000"));
     }
 
     void showsWhatIsKnownAboutACve() {
@@ -638,10 +640,10 @@ private slots:
         QVERIFY(backend.detail().isEmpty());
 
         const int row = rowOf(backend.kev(), "kev:CVE-2026-151754");
-        QVERIFY(!backend.kev()->get(row).value("read").toBool());
+        QVERIFY(!backend.kev()->get(row).read);
         backend.activate("kev", row);
         QVERIFY(changed.size() >= 1);
-        QVERIFY(backend.kev()->get(row).value("read").toBool());
+        QVERIFY(backend.kev()->get(row).read);
 
         const QVariantMap detail = backend.detail();
         QCOMPARE(detail.value("cve").toString(), QString("CVE-2026-151754"));
@@ -840,21 +842,21 @@ private slots:
         const int headline = rowOf(backend.news(), "news:1");
         QVERIFY(backend.showDetail("news", headline));
         QCOMPARE(backend.detail().value("cve").toString(), QString("CVE-2026-151754"));
-        QVERIFY(backend.news()->get(rowOf(backend.news(), "news:1")).value("read").toBool());
+        QVERIFY(backend.news()->get(rowOf(backend.news(), "news:1")).read);
         backend.closeDetail();
 
         // A row that names none opens nothing and stays unread.
         int plain = -1;
         for (int i = 0; i < backend.news()->count() && plain < 0; ++i) {
-            const QVariantMap row = backend.news()->get(i);
-            if (!row.value("group").toBool() && !row.value("title").toString().contains("CVE-", Qt::CaseInsensitive))
+            const Row row = backend.news()->get(i);
+            if (!row.group && !row.title.contains("CVE-", Qt::CaseInsensitive))
                 plain = i;
         }
         QVERIFY(plain >= 0);
-        const bool read = backend.news()->get(plain).value("read").toBool();
+        const bool read = backend.news()->get(plain).read;
         QVERIFY(!backend.showDetail("news", plain));
         QVERIFY(backend.detail().isEmpty());
-        QCOMPARE(backend.news()->get(plain).value("read").toBool(), read);
+        QCOMPARE(backend.news()->get(plain).read, read);
         QVERIFY(!backend.showDetail("ctf", 0));
         QVERIFY(!backend.showDetail("kev", 999));
         QVERIFY(!backend.showDetail("nowhere", 0));
@@ -872,7 +874,7 @@ private slots:
         QCOMPARE(backend.copyLink("kev", barracuda), QString("https://nvd.nist.gov/vuln/detail/CVE-2026-151754"));
         QCOMPARE(copied, (QStringList{"CVE-2026-151754", "https://nvd.nist.gov/vuln/detail/CVE-2026-151754"}));
         // Copying is not reading.
-        QCOMPARE(backend.kev()->get(barracuda).value("read").toBool(), false);
+        QCOMPARE(backend.kev()->get(barracuda).read, false);
 
         // A row that names no CVE copies none, and says so by returning nothing.
         QCOMPARE(backend.cveAt("ctf", 0), QString());
@@ -907,19 +909,19 @@ private slots:
         // the informational ones wait for "medium+low".
         QCOMPARE(backend.vulns()->count(), before + 4);
         const int row = rowOf(backend.vulns(), "adv:cisco:vendor:cisco https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-madeup-dos-a1B2c3D4");
-        const QVariantMap cisco = backend.vulns()->get(row);
-        QCOMPARE(cisco.value("eco").toString(), QString("CISCO"));
-        QCOMPARE(cisco.value("pkg").toString(), QString("cisco-sa-madeup-dos-a1B2c3D4"));
-        QCOMPARE(cisco.value("sev").toString(), QString("high"));
-        QCOMPARE(cisco.value("group").toBool(), false);
+        const Row cisco = backend.vulns()->get(row);
+        QCOMPARE(cisco.eco, QString("CISCO"));
+        QCOMPARE(cisco.pkg, QString("cisco-sa-madeup-dos-a1B2c3D4"));
+        QCOMPARE(cisco.sev, QString("high"));
+        QCOMPARE(cisco.group, false);
         // Its CVEs, and whose advisory it is, in words.
-        QCOMPARE(cisco.value("id").toString(), QString("CVE-2026-190001 +2"));
-        QCOMPARE(cisco.value("by").toString(), QString("Cisco Systems, Inc."));
-        const QVariantMap paloAlto = backend.vulns()->get(rowOf(backend.vulns(), "adv:paloalto:vendor:paloalto https://security.paloaltonetworks.com/CVE-2026-190030"));
-        QCOMPARE(paloAlto.value("eco").toString(), QString("PALO ALTO"));
-        QCOMPARE(paloAlto.value("pkg").toString(), QString("CVE-2026-190030"));
+        QCOMPARE(cisco.id, QString("CVE-2026-190001 +2"));
+        QCOMPARE(cisco.by, QString("Cisco Systems, Inc."));
+        const Row paloAlto = backend.vulns()->get(rowOf(backend.vulns(), "adv:paloalto:vendor:paloalto https://security.paloaltonetworks.com/CVE-2026-190030"));
+        QCOMPARE(paloAlto.eco, QString("PALO ALTO"));
+        QCOMPARE(paloAlto.pkg, QString("CVE-2026-190030"));
         // Named once, not twice.
-        QCOMPARE(paloAlto.value("id").toString(), QString());
+        QCOMPARE(paloAlto.id, QString());
         backend.toggleAllSeverities();
         QVERIFY(backend.vulns()->indexOf("adv:cisco:vendor:cisco https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-madeup-hardening-Qq1") >= 0);
         QVERIFY(backend.vulns()->indexOf("adv:paloalto:vendor:paloalto https://security.paloaltonetworks.com/PAN-SA-2026-0901") >= 0);
@@ -942,15 +944,15 @@ private slots:
 
         // A watchlist word for the vendor marks its advisories, whatever their titles.
         QVERIFY(backend.addWord("cisco"));
-        QCOMPARE(backend.vulns()->get(rowOf(backend.vulns(), "adv:cisco:vendor:cisco https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-madeup-bypass-Zz9Yy8")).value("watched").toBool(), true);
-        QCOMPARE(paloAlto.value("watched").toBool(), false);
+        QCOMPARE(backend.vulns()->get(rowOf(backend.vulns(), "adv:cisco:vendor:cisco https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-madeup-bypass-Zz9Yy8")).watched, true);
+        QCOMPARE(paloAlto.watched, false);
 
         // Turned off, its rows go, and the choice is kept.
         backend.toggleEcosystem("cisco");
-        QCOMPARE(column(backend.vulns(), "eco").count("CISCO"), 0);
+        QCOMPARE(column(backend.vulns(), &Row::eco).count("CISCO"), 0);
         desk.reopen();
-        QCOMPARE(column(desk.backend->vulns(), "eco").count("CISCO"), 0);
-        QCOMPARE(column(desk.backend->vulns(), "eco").count("PALO ALTO"), 2);
+        QCOMPARE(column(desk.backend->vulns(), &Row::eco).count("CISCO"), 0);
+        QCOMPARE(column(desk.backend->vulns(), &Row::eco).count("PALO ALTO"), 2);
     }
 
     void showsTheUsersOwnFeedsWhole() {
@@ -981,27 +983,27 @@ private slots:
         backend.refresh();
         QCOMPARE(desk.network.asked("blog.vendor.example/feed.atom"), 1);
         QCOMPARE(backend.news()->count(), before + 2);
-        QVERIFY(column(backend.news(), "src").contains("VENDOR"));
-        QVERIFY(column(backend.news(), "title").contains("Quarterly Notes From an Imaginary Response Team"));
+        QVERIFY(column(backend.news(), &Row::src).contains("VENDOR"));
+        QVERIFY(column(backend.news(), &Row::title).contains("Quarterly Notes From an Imaginary Response Team"));
 
         // A site turned off leaves the list, and comes back as it was.
-        const int thn = column(backend.news(), "src").count("THN");
+        const int thn = column(backend.news(), &Row::src).count("THN");
         QVERIFY(thn > 0);
         backend.toggleSource("thn");
-        QCOMPARE(column(backend.news(), "src").count("THN"), 0);
+        QCOMPARE(column(backend.news(), &Row::src).count("THN"), 0);
         QCOMPARE(backend.sitesOff(), QStringList{"thn"});
         backend.toggleSource("oss");
-        QCOMPARE(column(backend.news(), "kind").count("oss"), 0);
+        QCOMPARE(column(backend.news(), &Row::kind).count("oss"), 0);
         backend.toggleSource("nothing");
         QCOMPARE(desk.store.list("sourcesOff"), (QStringList{"thn", "oss"}));
 
         // All of it is kept, and a feed taken away takes its headlines along.
         desk.reopen();
-        QCOMPARE(column(desk.backend->news(), "src").count("THN"), 0);
-        QCOMPARE(column(desk.backend->news(), "src").count("VENDOR"), 2);
+        QCOMPARE(column(desk.backend->news(), &Row::src).count("THN"), 0);
+        QCOMPARE(column(desk.backend->news(), &Row::src).count("VENDOR"), 2);
         desk.backend->toggleSource("thn");
         desk.backend->toggleSource("oss");
-        QCOMPARE(column(desk.backend->news(), "src").count("THN"), thn);
+        QCOMPARE(column(desk.backend->news(), &Row::src).count("THN"), thn);
         const QString feed = Fetcher::custom("https://blog.vendor.example/feed.atom").id;
         QVERIFY(!desk.store.value("asked:" + feed).isEmpty());
         desk.backend->removeFeed("https://blog.vendor.example/feed.atom");
@@ -1055,7 +1057,7 @@ private slots:
         QCOMPARE(searched.size(), 1);
         // The 2021 entry the list leaves out is found.
         QCOMPARE(backend.kev()->count(), 1);
-        QCOMPARE(backend.kev()->get(0).value("cve").toString(), QString("CVE-2020-29583"));
+        QCOMPARE(backend.kev()->get(0).cve, QString("CVE-2020-29583"));
         QCOMPARE(backend.news()->count(), 0);
         QCOMPARE(backend.vulns()->count(), 0);
         QCOMPARE(backend.ctf()->count(), 0);
@@ -1077,11 +1079,11 @@ private slots:
         Backend &backend = *desk.backend;
         QCOMPARE(backend.ctf()->count(), 4);
         // Soonest first.
-        QCOMPARE(backend.ctf()->get(0).value("title").toString(),
+        QCOMPARE(backend.ctf()->get(0).title,
                  QString("Root the Night: OffSec Dubai Chapter CTF 2026"));
-        QCOMPARE(backend.ctf()->get(0).value("onsite").toBool(), true);
-        QCOMPARE(backend.ctf()->get(3).value("weight").toDouble(), 77.38);
-        QVERIFY(backend.ctf()->get(0).value("t").toLongLong() < backend.ctf()->get(1).value("t").toLongLong());
+        QCOMPARE(backend.ctf()->get(0).onsite, true);
+        QCOMPARE(backend.ctf()->get(3).weight, 77.38);
+        QVERIFY(backend.ctf()->get(0).t < backend.ctf()->get(1).t);
 
         // There is nothing to mark read on a CTF; opening one opens its page.
         backend.toggleRead("ctf", 0);

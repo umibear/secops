@@ -2,7 +2,8 @@
 
 #include <QList>
 #include <QString>
-#include <QVariantMap>
+
+#include "row.h"
 
 // What the rows of every pane are made with.
 namespace Rows {
@@ -13,13 +14,14 @@ inline constexpr qint64 day = 86400;
 
 // One row and, when it holds several things and is unfolded, theirs.
 struct Entry {
-    QVariantMap row;
-    QList<QVariantMap> children;
-    QString text; // what a topic's words are looked for in
+    Row row;
+    QList<Row> children;
+    QString text;     // what a topic's words are looked for in
+    bool own = false; // from a feed the user added
 };
 
 // The rows as a list shows them: each entry's, and its children's when open.
-QList<QVariantMap> flatten(const QList<Entry> &entries);
+QList<Row> flatten(const QList<Entry> &entries);
 int unread(const QList<Entry> &entries);
 // Unread rows that are on the watchlist.
 int watchedUnread(const QList<Entry> &entries);

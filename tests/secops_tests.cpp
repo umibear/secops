@@ -534,7 +534,7 @@ private slots:
         QCOMPARE(window->property("cursor").toBool(), false);
         QTest::keyClick(window, Qt::Key_Space);
         QCOMPARE(window->property("cursor").toBool(), true);
-        QCOMPARE(backend.news()->get(0).value("read").toBool(), false);
+        QCOMPARE(backend.news()->get(0).read, false);
         window->setProperty("restAfter", 30);
         QTest::keyClick(window, Qt::Key_Home);
         QTRY_COMPARE(window->property("cursor").toBool(), false);
@@ -549,12 +549,12 @@ private slots:
         QTest::keyClick(window, Qt::Key_K);
         QCOMPARE(newsList->property("currentIndex").toInt(), 0);
         QTest::keyClick(window, Qt::Key_Space);
-        QCOMPARE(backend.news()->get(0).value("read").toBool(), true);
+        QCOMPARE(backend.news()->get(0).read, true);
         QTest::keyClick(window, Qt::Key_Space);
-        QCOMPARE(backend.news()->get(0).value("read").toBool(), false);
+        QCOMPARE(backend.news()->get(0).read, false);
         QTest::keyClick(window, Qt::Key_Return);
         QCOMPARE(opened, QList<QUrl>{QUrl("https://thn.example/2026/12/fixture-1.html")});
-        QCOMPARE(backend.news()->get(0).value("read").toBool(), true);
+        QCOMPARE(backend.news()->get(0).read, true);
         QTest::keyClick(window, Qt::Key_G, Qt::ShiftModifier);
         QCOMPARE(newsList->property("currentIndex").toInt(), backend.news()->count() - 1);
 

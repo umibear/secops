@@ -132,19 +132,19 @@ const RowModel *Backend::model(const QString &pane) const {
 
 QString Backend::cveAt(const QString &pane, int index) const {
     const RowModel *list = model(pane);
-    const QVariantMap row = list ? list->get(index) : QVariantMap();
+    const Row row = list ? list->get(index) : Row();
     // A row says which CVE it is about in one of these, most certain first.
-    QString cve;
-    for (const char *field : {"cve", "id", "title"}) {
-        if (cve.isEmpty())
-            cve = Rows::cveIn(row.value(field).toString());
+    for (const QString &text : {row.cve, row.id, row.title}) {
+        const QString cve = Rows::cveIn(text);
+        if (!cve.isEmpty())
+            return cve;
     }
-    return cve;
+    return {};
 }
 
 QString Backend::copyLink(const QString &pane, int index) {
     const RowModel *list = model(pane);
-    const QString url = list ? list->get(index).value("url").toString() : QString();
+    const QString url = list ? list->get(index).url : QString();
     if (!Parse::isWebUrl(url))
         return {};
     m_copy(url);
@@ -191,9 +191,9 @@ Panes::View Backend::view() const {
 }
 
 // A row the user has just dealt with keeps its place.
-void Backend::linger(const QVariantMap &row) {
+void Backend::linger(const Row &row) {
     if (m_unreadOnly)
-        m_lingering.insert(row.value("key").toString());
+        m_lingering.insert(row.key);
 }
 
 void Backend::toggleNotify() {
@@ -290,13 +290,12 @@ void Backend::rebuildIntel() {
 
 void Backend::activate(const QString &pane, int index) {
     RowModel *list = model(pane);
-    const QVariantMap row = list ? list->get(index) : QVariantMap();
-    if (row.isEmpty())
+    const Row row = list ? list->get(index) : Row();
+    if (row.key.isEmpty())
         return;
-    const QString key = row.value("key").toString();
-    if (row.value("group").toBool()) {
-        if (!m_unfolded.remove(key))
-            m_unfolded.insert(key);
+    if (row.group) {
+        if (!m_unfolded.remove(row.key))
+            m_unfolded.insert(row.key);
         rebuild(pane);
         return;
     }
@@ -308,27 +307,25 @@ void Backend::activate(const QString &pane, int index) {
 
 void Backend::openInBrowser(const QString &pane, int index) {
     RowModel *list = model(pane);
-    const QVariantMap row = list ? list->get(index) : QVariantMap();
-    if (row.isEmpty())
+    const Row row = list ? list->get(index) : Row();
+    if (row.key.isEmpty())
         return;
-    const QString url = row.value("url").toString();
     linger(row);
-    m_store->setRead(row.value("ids").toStringList(), true);
+    m_store->setRead(row.ids, true);
     rebuild(pane);
     // The store only holds web links, and this is where one is acted on, so
     // it is checked here once more.
-    if (Parse::isWebUrl(url))
-        m_open(QUrl(url));
+    if (Parse::isWebUrl(row.url))
+        m_open(QUrl(row.url));
 }
 
 void Backend::toggleRead(const QString &pane, int index) {
     RowModel *list = model(pane);
-    const QVariantMap row = list ? list->get(index) : QVariantMap();
-    const QStringList ids = row.value("ids").toStringList();
-    if (ids.isEmpty())
+    const Row row = list ? list->get(index) : Row();
+    if (row.ids.isEmpty())
         return;
     linger(row);
-    m_store->setRead(ids, !row.value("read").toBool());
+    m_store->setRead(row.ids, !row.read);
     rebuild(pane);
 }
 
@@ -337,8 +334,8 @@ void Backend::markAllRead(const QString &pane) {
     if (!list)
         return;
     QStringList ids;
-    for (const QVariantMap &row : list->rows())
-        ids << row.value("ids").toStringList();
+    for (const Row &row : list->rows())
+        ids << row.ids;
     m_store->setRead(ids, true);
     rebuild(pane);
 }
@@ -502,14 +499,14 @@ void Backend::toggleAllSeverities() {
 
 bool Backend::showDetail(const QString &pane, int index) {
     RowModel *list = model(pane);
-    const QVariantMap row = list ? list->get(index) : QVariantMap();
+    const Row row = list ? list->get(index) : Row();
     const QString cve = cveAt(pane, index);
     if (cve.isEmpty())
         return false;
     // A row that is one thing has been looked at; one that holds several has not.
-    if (!row.value("group").toBool()) {
+    if (!row.group) {
         linger(row);
-        m_store->setRead(row.value("ids").toStringList(), true);
+        m_store->setRead(row.ids, true);
         rebuild(pane);
     }
     buildDetail(cve);

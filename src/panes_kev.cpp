@@ -26,27 +26,24 @@ Panes::Kev Panes::kev(const Store &store, const View &view) {
             flaw = flaw.mid(vendor.size() + product.size() + 2);
         const bool watched = watching.match(vendor + ' ' + product + ' ' + item.title).hasMatch();
         built.watched += watched && !item.read ? 1 : 0;
-        if (leftOut(view, {{"key", item.id}, {"read", item.read}}))
-            continue;
-        built.rows << QVariantMap{
-            {"key", item.id},
-            {"kind", "kev"},
-            {"cve", item.extra.value("cve").toString()},
-            {"vendor", vendor},
-            {"product", product},
-            {"title", item.title},
-            {"flaw", flaw},
-            {"url", item.url},
-            {"t", item.time},
-            {"due", item.extra.value("due").toString()},
-            {"ransom", item.extra.value("ransom").toBool()},
-            {"watched", watched},
-            {"read", item.read},
-            {"ids", QStringList{item.id}},
-            {"group", false},
-            {"open", false},
-            {"child", false},
+        const Row row{
+            .key = item.id,
+            .kind = "kev",
+            .title = item.title,
+            .url = item.url,
+            .t = item.time,
+            .read = item.read,
+            .watched = watched,
+            .ids = {item.id},
+            .cve = item.extra.value("cve").toString(),
+            .vendor = vendor,
+            .product = product,
+            .flaw = flaw,
+            .due = item.extra.value("due").toString(),
+            .ransom = item.extra.value("ransom").toBool(),
         };
+        if (!leftOut(view, row))
+            built.rows << row;
     }
     built.week = store.count("kev", now - 7 * day);
     built.total = store.count("kev");

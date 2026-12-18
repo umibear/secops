@@ -27,7 +27,7 @@ RowFrame {
             fill: theme.colors.orange
         }
         Badge {
-            visible: frame.row.watched === true
+            visible: frame.row.watched
             text: qsTr("WATCHED")
             fill: theme.colors.cyan
         }

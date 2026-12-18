@@ -210,7 +210,7 @@ private:
     void rebuildIntel();
     void rebuildWatched();
     Panes::View view() const;
-    void linger(const QVariantMap &row);
+    void linger(const Row &row);
     void scheduleNextFetch();
     void buildDetail(const QString &cve);
     void askEpss(const QString &cve);
