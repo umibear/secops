@@ -638,105 +638,117 @@ ApplicationWindow {
         onOpened: { wordField.text = ""; wordField.forceActiveFocus() }
         onClosed: root.forceActiveFocus()
 
-        ColumnLayout {
+        // In a low window the filters scroll rather than run off its edge.
+        Flickable {
+            id: filterScroll
             implicitWidth: 520
-            spacing: 12
-            // A dialog does not inherit the window's mirroring.
-            LayoutMirroring.enabled: win.rightToLeft
-            LayoutMirroring.childrenInherit: true
+            implicitHeight: Math.min(filterColumn.implicitHeight, win.height - 170)
+            contentHeight: filterColumn.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar { policy: filterScroll.contentHeight > filterScroll.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
 
-            Label { text: qsTr("Headlines on these topics"); color: theme.colors.muted; font.pixelSize: Math.round(11 * theme.textScale) }
-            Flow {
-                Layout.fillWidth: true
-                spacing: 4
+            ColumnLayout {
+                id: filterColumn
+                width: filterScroll.width - (filterScroll.contentHeight > filterScroll.height ? 14 : 0)
+                spacing: 12
+                // A dialog does not inherit the window's mirroring.
+                LayoutMirroring.enabled: win.rightToLeft
+                LayoutMirroring.childrenInherit: true
 
-                Repeater {
-                    model: backend.topicNames
-                    delegate: CheckBox {
-                        required property string modelData
-                        text: modelData
-                        checked: backend.topics.indexOf(modelData) >= 0
-                        onClicked: backend.toggleTopic(modelData)
+                Label { text: qsTr("Headlines on these topics"); color: theme.colors.muted; font.pixelSize: Math.round(11 * theme.textScale) }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 4
+
+                    Repeater {
+                        model: backend.topicNames
+                        delegate: CheckBox {
+                            required property string modelData
+                            text: modelData
+                            checked: backend.topics.indexOf(modelData) >= 0
+                            onClicked: backend.toggleTopic(modelData)
+                        }
                     }
                 }
-            }
 
-            Label {
-                Layout.fillWidth: true
-                text: qsTr("Your watchlist: its headlines always show, and every pane marks what names it")
-                color: theme.colors.muted
-                font.pixelSize: Math.round(11 * theme.textScale)
-                wrapMode: Text.Wrap
-            }
-            Flow {
-                Layout.fillWidth: true
-                visible: backend.words.length > 0
-                spacing: 6
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Your watchlist: its headlines always show, and every pane marks what names it")
+                    color: theme.colors.muted
+                    font.pixelSize: Math.round(11 * theme.textScale)
+                    wrapMode: Text.Wrap
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    visible: backend.words.length > 0
+                    spacing: 6
 
-                Repeater {
-                    model: backend.words
-                    delegate: Chip {
-                        required property string modelData
-                        label: modelData + " ×"
-                        on: true
-                        flag: false
-                        tint: theme.colors.cyan
-                        onClicked: backend.removeWord(modelData)
+                    Repeater {
+                        model: backend.words
+                        delegate: Chip {
+                            required property string modelData
+                            label: modelData + " ×"
+                            on: true
+                            flag: false
+                            tint: theme.colors.cyan
+                            onClicked: backend.removeWord(modelData)
+                        }
                     }
                 }
-            }
-            TextField {
-                id: wordField
-                objectName: "word"
-                Layout.fillWidth: true
-                placeholderText: qsTr("Add a vendor, product or word, such as fortinet")
-                Material.roundedScale: theme.radius
-                onAccepted: if (text.trim() !== "" && backend.addWord(text)) text = ""
-            }
+                TextField {
+                    id: wordField
+                    objectName: "word"
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("Add a vendor, product or word, such as fortinet")
+                    Material.roundedScale: theme.radius
+                    onAccepted: if (text.trim() !== "" && backend.addWord(text)) text = ""
+                }
 
-            Label { text: qsTr("Advisories for these ecosystems"); color: theme.colors.muted; font.pixelSize: Math.round(11 * theme.textScale) }
-            Flow {
-                Layout.fillWidth: true
-                spacing: 4
+                Label { text: qsTr("Advisories for these ecosystems"); color: theme.colors.muted; font.pixelSize: Math.round(11 * theme.textScale) }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 4
 
-                Repeater {
-                    model: backend.ecosystemList.filter(entry => !entry.vendor)
-                    delegate: CheckBox {
-                        required property var modelData
-                        text: modelData.label
-                        checked: backend.ecosystems.indexOf(modelData.eco) >= 0
-                        onClicked: backend.toggleEcosystem(modelData.eco)
+                    Repeater {
+                        model: backend.ecosystemList.filter(entry => !entry.vendor)
+                        delegate: CheckBox {
+                            required property var modelData
+                            text: modelData.label
+                            checked: backend.ecosystems.indexOf(modelData.eco) >= 0
+                            onClicked: backend.toggleEcosystem(modelData.eco)
+                        }
                     }
                 }
-            }
-            Label { text: qsTr("And these vendors' own"); color: theme.colors.muted; font.pixelSize: Math.round(11 * theme.textScale) }
-            Flow {
-                Layout.fillWidth: true
-                spacing: 4
+                Label { text: qsTr("And these vendors' own"); color: theme.colors.muted; font.pixelSize: Math.round(11 * theme.textScale) }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 4
 
-                Repeater {
-                    model: backend.ecosystemList.filter(entry => entry.vendor)
-                    delegate: CheckBox {
-                        required property var modelData
-                        text: modelData.label
-                        checked: backend.ecosystems.indexOf(modelData.eco) >= 0
-                        onClicked: backend.toggleEcosystem(modelData.eco)
+                    Repeater {
+                        model: backend.ecosystemList.filter(entry => entry.vendor)
+                        delegate: CheckBox {
+                            required property var modelData
+                            text: modelData.label
+                            checked: backend.ecosystems.indexOf(modelData.eco) >= 0
+                            onClicked: backend.toggleEcosystem(modelData.eco)
+                        }
                     }
                 }
-            }
-            CheckBox {
-                text: qsTr("Medium and low severity too")
-                checked: backend.allSeverities
-                onClicked: backend.toggleAllSeverities()
-            }
+                CheckBox {
+                    text: qsTr("Medium and low severity too")
+                    checked: backend.allSeverities
+                    onClicked: backend.toggleAllSeverities()
+                }
 
-            Label { text: qsTr("While the window is not in front"); color: theme.colors.muted; font.pixelSize: Math.round(11 * theme.textScale) }
-            CheckBox {
-                objectName: "notify"
-                text: qsTr("Notify of new exploited CVEs and the watchlist")
-                checked: backend.notify
-                onClicked: backend.toggleNotify()
-            }
+                Label { text: qsTr("While the window is not in front"); color: theme.colors.muted; font.pixelSize: Math.round(11 * theme.textScale) }
+                CheckBox {
+                    objectName: "notify"
+                    text: qsTr("Notify of new exploited CVEs and the watchlist")
+                    checked: backend.notify
+                    onClicked: backend.toggleNotify()
+                }
+                    }
         }
     }
 
@@ -744,6 +756,7 @@ ApplicationWindow {
         id: sources
         objectName: "sources"
         rightToLeft: win.rightToLeft
+        room: win.height
         onClosed: root.forceActiveFocus()
     }
 
