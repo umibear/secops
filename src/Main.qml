@@ -139,16 +139,30 @@ ApplicationWindow {
                         Label { text: "root@secops"; font.bold: true; color: theme.colors.green }
                         Label { text: ":~$ brief" }
                     }
-                    Label {
-                        objectName: "status"
+                    RowLayout {
                         Layout.fillWidth: true
-                        text: qsTr("%Ln new in 24h", "", backend.fresh) + " · "
-                              + qsTr("%Ln KEV added this week", "", backend.kevWeek) + " · "
-                              + qsTr("%1 in the catalog").arg(win.number(backend.kevTotal, translator.language))
-                              + (backend.busy ? " · " + qsTr("updating…") : "")
-                        font.pixelSize: Math.round(11 * theme.textScale)
-                        color: theme.colors.muted
-                        elide: Text.ElideRight
+                        spacing: 0
+
+                        // What the user said to watch for comes first.
+                        Label {
+                            objectName: "watched"
+                            visible: backend.watched > 0
+                            text: qsTr("%Ln on your watchlist", "", backend.watched) + " · "
+                            font.pixelSize: Math.round(11 * theme.textScale)
+                            font.bold: true
+                            color: theme.colors.cyan
+                        }
+                        Label {
+                            objectName: "status"
+                            Layout.fillWidth: true
+                            text: qsTr("%Ln new in 24h", "", backend.fresh) + " · "
+                                  + qsTr("%Ln KEV added this week", "", backend.kevWeek) + " · "
+                                  + qsTr("%1 in the catalog").arg(win.number(backend.kevTotal, translator.language))
+                                  + (backend.busy ? " · " + qsTr("updating…") : "")
+                            font.pixelSize: Math.round(11 * theme.textScale)
+                            color: theme.colors.muted
+                            elide: Text.ElideRight
+                        }
                     }
                 }
                 Label {
@@ -551,7 +565,13 @@ ApplicationWindow {
                 }
             }
 
-            Label { text: qsTr("And with these words"); color: theme.colors.muted; font.pixelSize: Math.round(11 * theme.textScale) }
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Your watchlist: its headlines always show, and every pane marks what names it")
+                color: theme.colors.muted
+                font.pixelSize: Math.round(11 * theme.textScale)
+                wrapMode: Text.Wrap
+            }
             Flow {
                 Layout.fillWidth: true
                 visible: backend.words.length > 0
@@ -573,7 +593,7 @@ ApplicationWindow {
                 id: wordField
                 objectName: "word"
                 Layout.fillWidth: true
-                placeholderText: qsTr("Add a word, such as openssh or fortinet")
+                placeholderText: qsTr("Add a vendor, product or word, such as fortinet")
                 Material.roundedScale: theme.radius
                 onAccepted: if (text.trim() !== "" && backend.addWord(text)) text = ""
             }
@@ -650,7 +670,7 @@ ApplicationWindow {
                     { keys: "Space", action: qsTr("Mark read or unread") },
                     { keys: "A", action: qsTr("Mark the whole pane read") },
                     { keys: "/", action: qsTr("Search everything") },
-                    { keys: "F", action: qsTr("Choose topics, words and ecosystems") },
+                    { keys: "F", action: qsTr("Choose topics, your watchlist and ecosystems") },
                     { keys: "R", action: qsTr("Fetch what is new") },
                     { keys: "?", action: qsTr("Show or hide the shortcuts") },
                     { keys: "Q", action: qsTr("Quit") }

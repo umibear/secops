@@ -13,6 +13,9 @@ right now, the day's threat levels and the CTFs coming up.
   severity and whether a fix exists.
 - **Exploited in the wild**: CISA's catalog, newest first, with the date to
   patch by and a mark for ransomware use.
+- **A watchlist** of the vendors, products and words you care about. A row in
+  any pane that names one is marked and counted at the top, and its headlines
+  show whatever the topics are.
 - **A CVE's details**: what CISA says about it and asks to be done, how likely
   FIRST's EPSS holds its exploitation, and every advisory, thread and headline
   that names it, each a key away.
@@ -37,7 +40,7 @@ shows every pane at once; a narrow one shows one pane with tabs.
 | `Space` | Mark read or unread |
 | `A` | Mark the whole pane read |
 | `/` | Search everything |
-| `F` | Choose topics, words and ecosystems |
+| `F` | Choose topics, your watchlist and ecosystems |
 | `R` | Fetch what is new |
 | `?` | Show or hide the shortcuts |
 | `Q` | Quit |

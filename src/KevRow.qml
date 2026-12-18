@@ -26,6 +26,11 @@ RowFrame {
             text: qsTr("RANSOMWARE")
             fill: theme.colors.orange
         }
+        Badge {
+            visible: frame.row.watched === true
+            text: qsTr("WATCHED")
+            fill: theme.colors.cyan
+        }
         Item { Layout.fillWidth: true }
         Label {
             text: "+" + Format.span(backend.now - frame.row.t)

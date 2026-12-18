@@ -27,6 +27,10 @@
     "one": "%Ln new in 24h",
     "other": "%Ln new in 24h"
   },
+  "%Ln on your watchlist": {
+    "one": "%Ln on your watchlist",
+    "other": "%Ln on your watchlist"
+  },
   "%Ln threads": {
     "one": "%Ln thread",
     "other": "%Ln threads"
@@ -40,13 +44,12 @@
     "one": "+%Ln reply",
     "other": "+%Ln replies"
   },
-  "Add a word, such as openssh or fortinet": "Add a word, such as openssh or fortinet",
+  "Add a vendor, product or word, such as fortinet": "Add a vendor, product or word, such as fortinet",
   "Advisories for these ecosystems": "Advisories for these ecosystems",
-  "And with these words": "And with these words",
   "BOTNET C2": "BOTNET C2",
   "CTF": "CTF",
   "Change pane": "Change pane",
-  "Choose topics, words and ecosystems": "Choose topics, words and ecosystems",
+  "Choose topics, your watchlist and ecosystems": "Choose topics, your watchlist and ecosystems",
   "EXPLOITED": "EXPLOITED",
   "EXPLOITED IN THE WILD": "EXPLOITED IN THE WILD",
   "FIRST did not answer": "FIRST did not answer",
@@ -80,6 +83,8 @@
   "The record in the National Vulnerability Database": "The record in the National Vulnerability Database",
   "UPCOMING CTFs": "UPCOMING CTFs",
   "VULNS": "VULNS",
+  "WATCHED": "WATCHED",
+  "Your watchlist: its headlines always show, and every pane marks what names it": "Your watchlist: its headlines always show, and every pane marks what names it",
   "[%1 new/%2]": "[%1 new/%2]",
   "added %1": "added %1",
   "all fixed": "all fixed",

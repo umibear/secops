@@ -29,6 +29,11 @@ RowFrame {
             text: ((frame.row.sev || "") + (frame.row.score ? " " + frame.row.score : "")).toUpperCase()
             fill: Format.severityColor(frame.row.rank || 0, theme.colors)
         }
+        Badge {
+            visible: frame.row.watched === true
+            text: qsTr("WATCHED")
+            fill: theme.colors.cyan
+        }
         Label {
             text: Format.span(backend.now - frame.row.t)
             color: theme.colors.muted

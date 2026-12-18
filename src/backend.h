@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QRegularExpression>
 #include <QSet>
 #include <QStringList>
 #include <QTimer>
@@ -44,6 +45,8 @@ class Backend : public QObject {
     Q_PROPERTY(int unreadKev READ unreadKev NOTIFY statusChanged)
     Q_PROPERTY(int kevWeek READ kevWeek NOTIFY statusChanged)
     Q_PROPERTY(int kevTotal READ kevTotal NOTIFY statusChanged)
+    // Unread rows, in every pane, that name something on the user's watchlist.
+    Q_PROPERTY(int watched READ watched NOTIFY statusChanged)
 
     Q_PROPERTY(QString infocon READ infocon NOTIFY intelChanged)
     Q_PROPERTY(QVariantList ports READ ports NOTIFY intelChanged)
@@ -92,6 +95,7 @@ public:
     int unreadKev() const { return m_unreadKev; }
     int kevWeek() const { return m_kevWeek; }
     int kevTotal() const { return m_kevTotal; }
+    int watched() const { return m_watchedNews + m_watchedVulns + m_watchedKev; }
 
     QString infocon() const { return m_infocon; }
     QVariantList ports() const { return m_ports; }
@@ -119,7 +123,9 @@ public:
     Q_INVOKABLE void refresh();
 
     Q_INVOKABLE void toggleTopic(const QString &topic);
-    // False when the word is not one a headline could be matched by.
+    // The user's watchlist: vendors, products, anything. A headline with one
+    // of its words always shows, and a row in any pane that names one is
+    // marked. False when the word is not one a row could be matched by.
     Q_INVOKABLE bool addWord(const QString &word);
     Q_INVOKABLE void removeWord(const QString &word);
     Q_INVOKABLE void toggleEcosystem(const QString &ecosystem);
@@ -144,6 +150,8 @@ private:
     void rebuildKev();
     void rebuildCtf();
     void rebuildIntel();
+    void rebuildWatched();
+    QRegularExpression watchlist() const;
     void scheduleNextFetch();
     void buildDetail(const QString &cve);
     void askEpss(const QString &cve);
@@ -171,6 +179,7 @@ private:
     int m_headlines = 0, m_headlinesShown = 0, m_fresh = 0;
     int m_unreadNews = 0, m_unreadVulns = 0, m_unreadKev = 0;
     int m_kevWeek = 0, m_kevTotal = 0;
+    int m_watchedNews = 0, m_watchedVulns = 0, m_watchedKev = 0;
     QString m_infocon, m_portsDate;
     QVariantList m_ports;
     int m_botnets = -1;

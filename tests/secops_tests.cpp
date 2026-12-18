@@ -542,6 +542,17 @@ private slots:
         type(window, "Fortinet");
         QTest::keyClick(window, Qt::Key_Return);
         QCOMPARE(backend.words(), QStringList{"fortinet"});
+        // Nothing fetched names it, so the header counts nothing; a word
+        // that the catalog has is counted there at once.
+        QVERIFY(!item(root, "watched")->isVisible());
+        backend.addWord("barracuda");
+        // The pane was marked read above, and the count is of what is unread.
+        QVERIFY(!item(root, "watched")->isVisible());
+        backend.toggleRead("kev", backend.kev()->indexOf("kev:CVE-2026-151754"));
+        QVERIFY(item(root, "watched")->isVisible());
+        QCOMPARE(item(root, "watched")->property("text").toString(), QString("1 on your watchlist · "));
+        backend.removeWord("barracuda");
+        QVERIFY(!item(root, "watched")->isVisible());
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!filters->property("visible").toBool());
         backend.removeWord("fortinet");

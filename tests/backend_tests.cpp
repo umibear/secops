@@ -405,6 +405,85 @@ private slots:
         desk.store.save({advisory, headline, other, thread});
     }
 
+    void marksWhatIsOnTheWatchlist() {
+        Desk desk;
+        Backend &backend = *desk.backend;
+        const auto watched = [](RowModel *model) {
+            QStringList keys;
+            for (const QVariantMap &row : model->rows())
+                if (row.value("watched").toBool())
+                    keys << row.value("key").toString();
+            return keys;
+        };
+        QCOMPARE(backend.watched(), 0);
+        QCOMPARE(watched(backend.kev()) + watched(backend.vulns()) + watched(backend.news()), QStringList());
+
+        // A vendor, in whatever case it was typed, marks its exploited CVE.
+        QSignalSpy status(&backend, &Backend::statusChanged);
+        QVERIFY(backend.addWord("BARRACUDA"));
+        QVERIFY(status.size() >= 1);
+        QCOMPARE(watched(backend.kev()), QStringList{"kev:CVE-2026-151754"});
+        QCOMPARE(backend.watched(), 1);
+        // A package marks its advisories, and a project its mailing-list threads.
+        QVERIFY(backend.addWord("vite"));
+        QCOMPARE(watched(backend.vulns()), QStringList{"adv:npm:vite"});
+        QVERIFY(backend.addWord("racktables"));
+        const QStringList threads = watched(backend.news());
+        QCOMPARE(threads.size(), 1);
+        QVERIFY(backend.news()->get(rowOf(backend.news(), threads.first())).value("title").toString().contains("RackTables"));
+        QCOMPARE(backend.watched(), 3);
+        // A headline on the watchlist shows whatever the topics are.
+        QVERIFY(backend.addWord("credential stealer"));
+        QCOMPARE(watched(backend.news()).size(), 2);
+        QCOMPARE(backend.watched(), 4);
+
+        // Whole words only: "vit" is not Vite, and "racktable" not RackTables.
+        QVERIFY(backend.addWord("vit"));
+        QVERIFY(backend.addWord("racktable"));
+        QCOMPARE(backend.watched(), 4);
+
+        // The count is of what is still to read; the mark stays.
+        backend.toggleRead("kev", rowOf(backend.kev(), "kev:CVE-2026-151754"));
+        QCOMPARE(backend.watched(), 3);
+        QCOMPARE(watched(backend.kev()), QStringList{"kev:CVE-2026-151754"});
+        backend.markAllRead("vulns");
+        backend.markAllRead("news");
+        QCOMPARE(backend.watched(), 0);
+        QCOMPARE(watched(backend.vulns()), QStringList{"adv:npm:vite"});
+
+        // The list is kept, and taking a word off unmarks its rows.
+        desk.reopen();
+        QCOMPARE(watched(desk.backend->kev()), QStringList{"kev:CVE-2026-151754"});
+        desk.backend->removeWord("barracuda");
+        desk.backend->removeWord("vite");
+        QCOMPARE(watched(desk.backend->kev()) + watched(desk.backend->vulns()), QStringList());
+    }
+
+    void marksTheThreadsOfAFoldedRow() {
+        Desk desk;
+        Backend &backend = *desk.backend;
+        QVERIFY(backend.addWord("shacl"));
+        // A project's threads are one row, marked for the one that names it.
+        int group = -1;
+        for (int i = 0; i < backend.news()->count() && group < 0; ++i) {
+            const QVariantMap row = backend.news()->get(i);
+            if (row.value("group").toBool() && row.value("watched").toBool())
+                group = i;
+        }
+        QVERIFY(group >= 0);
+        QCOMPARE(backend.watched(), 1);
+        backend.activate("news", group);
+        int marked = 0, children = 0;
+        for (const QVariantMap &row : backend.news()->rows()) {
+            if (!row.value("child").toBool())
+                continue;
+            ++children;
+            marked += row.value("watched").toBool() ? 1 : 0;
+        }
+        QVERIFY(children > 1);
+        QCOMPARE(marked, 1);
+    }
+
     void showsWhatIsKnownAboutACve() {
         Desk desk;
         plantMentions(desk);

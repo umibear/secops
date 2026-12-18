@@ -34,6 +34,11 @@ RowFrame {
             text: frame.row.child ? frame.row.id : frame.row.pkg || ""
             font.bold: !frame.row.child
         }
+        Badge {
+            visible: frame.row.watched === true
+            text: qsTr("WATCHED")
+            fill: theme.colors.cyan
+        }
         Label {
             text: Format.span(backend.now - frame.row.t)
             color: theme.colors.muted

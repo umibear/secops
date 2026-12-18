@@ -108,6 +108,13 @@ bool names(const QString &text, const QString &cve) {
     return false;
 }
 
+// Unread rows that are on the watchlist.
+int watchedUnread(const QList<Entry> &entries) {
+    return std::count_if(entries.begin(), entries.end(), [](const Entry &e) {
+        return e.row.value("watched").toBool() && !e.row.value("read").toBool();
+    });
+}
+
 int unread(const QList<Entry> &entries) {
     return std::count_if(entries.begin(), entries.end(), [](const Entry &e) { return !e.row.value("read").toBool(); });
 }
@@ -316,6 +323,15 @@ void Backend::rebuildNews() {
     }
     m_headlines = entries.size();
 
+    // What names something on the watchlist is marked, a folded row for any
+    // of the threads in it.
+    const QRegularExpression watching = watchlist();
+    for (Entry &entry : entries) {
+        entry.row.insert("watched", watching.match(entry.text).hasMatch());
+        for (QVariantMap &child : entry.children)
+            child.insert("watched", watching.match(child.value("title").toString()).hasMatch());
+    }
+
     // The topics and the user's own words pick the headlines; the mailing
     // list always shows, and a search looks at everything.
     QStringList words = m_words;
@@ -339,6 +355,7 @@ void Backend::rebuildNews() {
 
     m_headlinesShown = entries.size();
     m_unreadNews = unread(entries);
+    m_watchedNews = watchedUnread(entries);
     m_fresh = std::count_if(entries.begin(), entries.end(), [now](const Entry &entry) {
         return !entry.row.value("read").toBool() && entry.row.value("t").toLongLong() > now - day;
     });
@@ -364,6 +381,7 @@ void Backend::rebuildVulns() {
         packages[key] << item;
     }
 
+    const QRegularExpression watching = watchlist();
     QList<Entry> entries;
     for (const QString &key : std::as_const(order)) {
         const QList<Item> &items = packages[key];
@@ -372,6 +390,8 @@ void Backend::rebuildVulns() {
         QStringList ids;
         int worst = 0, unfixed = 0, unreadItems = 0;
         QString worstSeverity;
+        const QString package = newest.extra.value("pkg").toString();
+        bool watched = watching.match(package).hasMatch();
         for (const Item &item : items) {
             const QString severity = item.extra.value("sev").toString();
             const QString cve = item.extra.value("cve").toString();
@@ -388,7 +408,9 @@ void Backend::rebuildVulns() {
                 {"open", false},   {"title", item.title}, {"url", item.url},     {"t", item.time},
                 {"read", item.read}, {"sev", severity},  {"rank", rank(severity)}, {"id", cve.isEmpty() ? item.id : cve},
                 {"fixed", fixed},  {"ids", QStringList{item.id}},
+                {"watched", watching.match(package + ' ' + item.title).hasMatch()},
             };
+            watched = watched || watching.match(item.title).hasMatch();
         }
         const bool several = items.size() > 1;
         const QString cve = newest.extra.value("cve").toString();
@@ -412,12 +434,14 @@ void Backend::rebuildVulns() {
             {"group", several},
             {"open", several && m_unfolded.contains(key)},
             {"child", false},
+            {"watched", watched},
         };
         entries << entry;
     }
     if (entries.size() > mostRows)
         entries.resize(mostRows);
     m_unreadVulns = unread(entries);
+    m_watchedVulns = watchedUnread(entries);
     m_vulns.setRows(flatten(entries));
     emit statusChanged();
 }
@@ -426,8 +450,9 @@ void Backend::rebuildKev() {
     const qint64 now = m_clock();
     // The catalog goes back to 2021; the list is its last three months, and
     // a search reaches all of it.
+    const QRegularExpression watching = watchlist();
     QList<QVariantMap> rows;
-    int unreadRows = 0;
+    int unreadRows = 0, watchedRows = 0;
     for (const Item &item : m_store->items("kev", now - 90 * day, m_search)) {
         if (rows.size() == mostRows)
             break;
@@ -439,6 +464,8 @@ void Backend::rebuildKev() {
         QString flaw = item.title;
         if (flaw.startsWith(vendor + ' ' + product + ' ', Qt::CaseInsensitive))
             flaw = flaw.mid(vendor.size() + product.size() + 2);
+        const bool watched = watching.match(vendor + ' ' + product + ' ' + item.title).hasMatch();
+        watchedRows += watched && !item.read ? 1 : 0;
         rows << QVariantMap{
             {"key", item.id},
             {"kind", "kev"},
@@ -451,6 +478,7 @@ void Backend::rebuildKev() {
             {"t", item.time},
             {"due", item.extra.value("due").toString()},
             {"ransom", item.extra.value("ransom").toBool()},
+            {"watched", watched},
             {"read", item.read},
             {"ids", QStringList{item.id}},
             {"group", false},
@@ -459,6 +487,7 @@ void Backend::rebuildKev() {
         };
     }
     m_unreadKev = unreadRows;
+    m_watchedKev = watchedRows;
     m_kevWeek = m_store->count("kev", now - 7 * day);
     m_kevTotal = m_store->count("kev");
     m_kev.setRows(rows);
@@ -617,7 +646,7 @@ bool Backend::addWord(const QString &word) {
     m_words << added;
     m_store->setList("words", m_words);
     emit filtersChanged();
-    rebuildNews();
+    rebuildWatched();
     return true;
 }
 
@@ -626,7 +655,25 @@ void Backend::removeWord(const QString &word) {
         return;
     m_store->setList("words", m_words);
     emit filtersChanged();
+    rebuildWatched();
+}
+
+// The watchlist marks rows in each of these.
+void Backend::rebuildWatched() {
     rebuildNews();
+    rebuildVulns();
+    rebuildKev();
+}
+
+// One pattern for every word on the watchlist, each as a whole word in any
+// case. With no words it is one that matches nothing.
+QRegularExpression Backend::watchlist() const {
+    if (m_words.isEmpty())
+        return QRegularExpression("(?!)");
+    QStringList escaped;
+    for (const QString &word : m_words)
+        escaped << QRegularExpression::escape(word);
+    return QRegularExpression("\\b(?:" + escaped.join('|') + ")\\b", QRegularExpression::CaseInsensitiveOption);
 }
 
 void Backend::toggleEcosystem(const QString &ecosystem) {
