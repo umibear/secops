@@ -138,6 +138,29 @@ private slots:
         QCOMPARE(store.items("news").size(), 1);
     }
 
+    void putsAPrefixBeforeTheIdsOfOneSource() {
+        QTemporaryDir dir;
+        Store store(dir.filePath("secops.db"));
+        Item other = headline("https://b.example/1", 200);
+        other.source = "TWO";
+        Item post = headline("https://a.example/2", 300);
+        post.kind = "oss";
+        store.save({headline("https://a.example/1", 100), other, post});
+        store.setRead({"https://a.example/1"}, true);
+
+        store.prefixIds("news", "THN", "thn ");
+        QCOMPARE(store.items("news")[1].id, QString("thn https://a.example/1"));
+        // It is the row it was, and the others are as they were.
+        QCOMPARE(store.items("news")[1].read, true);
+        QCOMPARE(store.items("news")[0].id, QString("https://b.example/1"));
+        QCOMPARE(store.items("oss")[0].id, QString("https://a.example/2"));
+
+        // Once is enough: a second time changes nothing.
+        store.prefixIds("news", "THN", "thn ");
+        QCOMPARE(store.items("news")[1].id, QString("thn https://a.example/1"));
+        QCOMPARE(store.items("news").size(), 2);
+    }
+
     void keepsSettings() {
         QTemporaryDir dir;
         {

@@ -19,6 +19,19 @@ const int minute = 60, hour = 3600, day = 86400;
 // what a parser keeps raises this, so every source is read in full once more.
 const QString parsers = "2";
 
+// A link names a row only among the rows of the source that listed it. Each
+// such row goes by its source and the link, so no feed can write over a row
+// that is another's by listing the same link.
+QString ownedBy(const QString &source) {
+    return source + ' ';
+}
+
+QList<Item> owned(QList<Item> items, const QString &source) {
+    for (Item &item : items)
+        item.id = ownedBy(source) + item.id;
+    return items;
+}
+
 } // namespace
 
 // Saves what a source sent. The first time a source answers, what is older
@@ -67,7 +80,7 @@ Fetcher::Fetcher(Store *store, Transport *transport, Clock clock, QObject *paren
         const auto items = Parse::ossSecurity(body);
         if (!items)
             return QString();
-        keep("oss", *items, now);
+        keep("oss", owned(*items, "oss"), now);
         m_store->removeOlder("oss", now - 30 * day);
         return QString("oss");
     };
@@ -112,7 +125,7 @@ Fetcher::Fetcher(Store *store, Transport *transport, Clock clock, QObject *paren
             const auto items = Parse::vendorAdvisories(body, vendor);
             if (!items)
                 return QString();
-            keep("vendor:" + vendor, *items, now);
+            keep("vendor:" + vendor, owned(*items, "vendor:" + vendor), now);
             m_store->removeOlder("advisory", now - 180 * day);
             return QString("advisory");
         };
@@ -250,7 +263,7 @@ void Fetcher::addFeed(const QString &id, const QString &code, const QString &nam
         const auto items = Parse::feed(body, code);
         if (!items)
             return QString();
-        keep(id, *items, now);
+        keep(id, owned(*items, id), now);
         m_store->removeOlder("news", now - 30 * day);
         return QString("news");
     };
@@ -320,6 +333,24 @@ void Fetcher::readSettings() {
     setEcosystems(m_store->list("ecosystems", defaultEcosystems()));
     setFeeds(m_store->list("feeds"));
     setOff(m_store->list("sourcesOff"));
+    adoptRows();
+}
+
+// A store from before rows went by their source has them by the link alone.
+// Each is given to the source it says it is from, once, so it stays the row
+// it was: read or not, and no news to anyone.
+void Fetcher::adoptRows() {
+    if (m_store->value("rows") == "owned")
+        return;
+    for (const Feed &feed : builtIn())
+        m_store->prefixIds(feed.id == "oss" ? "oss" : "news", feed.code, ownedBy(feed.id));
+    for (const QString &address : m_store->list("feeds")) {
+        const Feed feed = custom(address);
+        m_store->prefixIds("news", feed.code, ownedBy(feed.id));
+    }
+    for (const QString &vendor : vendors())
+        m_store->prefixIds("advisory", vendor, ownedBy("vendor:" + vendor));
+    m_store->setValue("rows", "owned");
 }
 
 QStringList Fetcher::allEcosystems() {

@@ -194,6 +194,19 @@ void Store::removeAllBut(const QString &kind, const QStringList &keep) {
     db.commit();
 }
 
+void Store::prefixIds(const QString &kind, const QString &source, const QString &prefix) {
+    QSqlQuery query(QSqlDatabase::database(m_connection));
+    // One that would take an id already there stays as it is.
+    query.prepare("UPDATE OR IGNORE items SET id = ? || id "
+                  "WHERE kind = ? AND source = ? AND substr(id, 1, length(?)) <> ?");
+    query.addBindValue(prefix);
+    query.addBindValue(kind);
+    query.addBindValue(source);
+    query.addBindValue(prefix);
+    query.addBindValue(prefix);
+    query.exec();
+}
+
 QString Store::value(const QString &key, const QString &fallback) const {
     QSqlQuery query(QSqlDatabase::database(m_connection));
     query.prepare("SELECT value FROM settings WHERE key = ?");

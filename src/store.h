@@ -8,7 +8,7 @@
 // One thing the briefing shows: a headline, a mailing-list post, an advisory,
 // an exploited CVE or a CTF. What only one kind has lives in extra.
 struct Item {
-    QString id;     // the same across fetches: a link, a GHSA id, "kev:CVE-…"
+    QString id;     // the same across fetches: a source and a link, a GHSA id, "kev:CVE-…"
     QString kind;   // news, oss, advisory, kev, ctf
     QString source; // THN, OSS-SEC, npm, KEV, …
     QString title;
@@ -45,6 +45,9 @@ public:
     // Drops items of a kind older than `before`, or not among `keep`.
     void removeOlder(const QString &kind, qint64 before);
     void removeAllBut(const QString &kind, const QStringList &keep);
+    // Puts `prefix` before the id of every item of this kind and source that
+    // does not start with it yet.
+    void prefixIds(const QString &kind, const QString &source, const QString &prefix);
 
     QString value(const QString &key, const QString &fallback = {}) const;
     void setValue(const QString &key, const QString &value);

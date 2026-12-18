@@ -95,6 +95,7 @@ private:
     void add(Source source);
     void keep(const QString &source, QList<Item> items, qint64 now);
     void addFeed(const QString &id, const QString &code, const QString &name, const QString &url);
+    void adoptRows();
     bool enabled(const Source &source) const;
     qint64 wait(const Source &source, qint64 now, bool asked) const;
     void fetch(const Source &source, qint64 now);

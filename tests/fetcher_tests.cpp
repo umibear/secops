@@ -300,6 +300,95 @@ private slots:
         QCOMPARE(network.asked("seclists.org"), 0);
     }
 
+    void noFeedWritesOverAnothersRow() {
+        QTemporaryDir dir;
+        Store store(dir.filePath("secops.db"));
+        FakeTransport network;
+        network.serveFixtures();
+        qint64 now = fixtureMorning();
+        Fetcher fetcher(&store, &network, [&] { return now; });
+        store.setList("ecosystems", {"cisco"});
+        fetcher.readSettings();
+        fetcher.fetchDue();
+        const int advisories = store.items("advisory").size();
+        const int posts = store.items("oss").size();
+        QVERIFY(advisories > 0 && posts > 0);
+        const Item advisory = store.items("advisory").first();
+        const Item post = store.items("oss").first();
+
+        // A feed of the user's lists the links of an advisory and of a post
+        // on the mailing list as headlines of its own.
+        const QByteArray hostile = "<rss><channel>"
+            "<item><title>Nothing to see</title><link>" + advisory.url.toUtf8() + "</link><pubDate>Fri, 18 Dec 2026 07:00:00 +0000</pubDate></item>"
+            "<item><title>Nor here</title><link>" + post.url.toUtf8() + "</link><pubDate>Fri, 18 Dec 2026 07:00:00 +0000</pubDate></item>"
+            "</channel></rss>";
+        network.answer("hostile.example/rss", hostile);
+        store.setList("feeds", {"https://hostile.example/rss"});
+        fetcher.readSettings();
+        fetcher.fetchDue();
+
+        // Its headlines are rows of their own, and the others are untouched.
+        QCOMPARE(store.items("advisory").size(), advisories);
+        QCOMPARE(store.items("oss").size(), posts);
+        QCOMPARE(store.items("advisory").first().title, advisory.title);
+        QCOMPARE(store.items("oss").first().title, post.title);
+        int own = 0;
+        for (const Item &item : store.items("news"))
+            own += item.source == "HOSTILE";
+        QCOMPARE(own, 2);
+    }
+
+    void adoptsTheRowsOfAnOlderStore() {
+        QTemporaryDir dir;
+        Store store(dir.filePath("secops.db"));
+        FakeTransport network;
+        network.serveFixtures();
+        network.answer("blog.vendor.example/feed.atom", fixture("atom.xml"));
+        qint64 now = fixtureMorning();
+        store.setList("ecosystems", {"cisco"});
+        store.setList("feeds", {"https://blog.vendor.example/feed.atom"});
+        {
+            Fetcher fetcher(&store, &network, [&] { return now; });
+            fetcher.readSettings();
+            fetcher.fetchDue();
+        }
+        // As a version before this one left it: every such row by its link
+        // alone, and here all of them read.
+        QList<Item> before;
+        for (const char *kind : {"news", "oss", "advisory"}) {
+            before << store.items(kind);
+            store.removeAllBut(kind, {});
+        }
+        QStringList links;
+        for (Item &item : before) {
+            if (item.id.contains(' '))
+                item.id = item.url;
+            links << item.id;
+        }
+        store.save(before);
+        store.setRead(links, true);
+        store.setValue("rows", "");
+        const int headlines = store.items("news").size();
+
+        // Opened by this version, every row is still the row it was: read,
+        // one of each, and no news to anyone when its source is next asked.
+        network.answer("seclists.org/rss/oss-sec.rss", fixture("oss.xml"));
+        Fetcher fetcher(&store, &network, [&] { return now; });
+        QList<Item> arrived;
+        connect(&fetcher, &Fetcher::arrived, this, [&](const QList<Item> &items) { arrived << items; });
+        fetcher.readSettings();
+        now += 3601;
+        fetcher.fetchDue();
+        QCOMPARE(arrived.size(), 0);
+        QCOMPARE(store.items("news").size(), headlines);
+        for (const char *kind : {"news", "oss", "advisory"}) {
+            for (const Item &item : store.items(kind)) {
+                QVERIFY2(item.id.contains(' '), qPrintable(item.id));
+                QVERIFY2(item.read, qPrintable(item.id));
+            }
+        }
+    }
+
     void asksOnceADayWhetherANewerVersionIsOut() {
         QTemporaryDir dir;
         Store store(dir.filePath("secops.db"));

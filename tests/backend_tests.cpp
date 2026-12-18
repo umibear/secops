@@ -210,7 +210,9 @@ private slots:
         backend.toggleTopic("linux");
         backend.toggleTopic("network");
         backend.toggleTopic("web");
-        const int at = rowOf(backend.news(), link);
+        // A headline goes by its source and its link.
+        const QString key = "thn " + link;
+        const int at = rowOf(backend.news(), key);
         const int unread = backend.unreadNews();
         // The fixtures' morning: everything unread is from the last day or
         // older, and the count of the new only looks at the day.
@@ -229,10 +231,10 @@ private slots:
         // Read stays read when the feed is fetched again, and after a restart.
         desk.now += 3600;
         backend.refresh();
-        QCOMPARE(backend.news()->get(rowOf(backend.news(), link)).value("read").toBool(), true);
+        QCOMPARE(backend.news()->get(rowOf(backend.news(), key)).value("read").toBool(), true);
         desk.reopen();
         QCOMPARE(desk.backend->topics(), QStringList());
-        QCOMPARE(desk.backend->news()->get(rowOf(desk.backend->news(), link)).value("read").toBool(), true);
+        QCOMPARE(desk.backend->news()->get(rowOf(desk.backend->news(), key)).value("read").toBool(), true);
 
         // Nothing happens for a row that is not there, or a pane that is not one.
         desk.backend->activate("news", 9999);
@@ -813,7 +815,7 @@ private slots:
         // High and critical show, a row each, newest first among their own;
         // the informational ones wait for "medium+low".
         QCOMPARE(backend.vulns()->count(), before + 4);
-        const int row = rowOf(backend.vulns(), "adv:cisco:https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-madeup-dos-a1B2c3D4");
+        const int row = rowOf(backend.vulns(), "adv:cisco:vendor:cisco https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-madeup-dos-a1B2c3D4");
         const QVariantMap cisco = backend.vulns()->get(row);
         QCOMPARE(cisco.value("eco").toString(), QString("CISCO"));
         QCOMPARE(cisco.value("pkg").toString(), QString("cisco-sa-madeup-dos-a1B2c3D4"));
@@ -822,14 +824,14 @@ private slots:
         // Its CVEs, and whose advisory it is, in words.
         QCOMPARE(cisco.value("id").toString(), QString("CVE-2026-190001 +2"));
         QCOMPARE(cisco.value("by").toString(), QString("Cisco Systems, Inc."));
-        const QVariantMap paloAlto = backend.vulns()->get(rowOf(backend.vulns(), "adv:paloalto:https://security.paloaltonetworks.com/CVE-2026-190030"));
+        const QVariantMap paloAlto = backend.vulns()->get(rowOf(backend.vulns(), "adv:paloalto:vendor:paloalto https://security.paloaltonetworks.com/CVE-2026-190030"));
         QCOMPARE(paloAlto.value("eco").toString(), QString("PALO ALTO"));
         QCOMPARE(paloAlto.value("pkg").toString(), QString("CVE-2026-190030"));
         // Named once, not twice.
         QCOMPARE(paloAlto.value("id").toString(), QString());
         backend.toggleAllSeverities();
-        QVERIFY(backend.vulns()->indexOf("adv:cisco:https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-madeup-hardening-Qq1") >= 0);
-        QVERIFY(backend.vulns()->indexOf("adv:paloalto:https://security.paloaltonetworks.com/PAN-SA-2026-0901") >= 0);
+        QVERIFY(backend.vulns()->indexOf("adv:cisco:vendor:cisco https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-madeup-hardening-Qq1") >= 0);
+        QVERIFY(backend.vulns()->indexOf("adv:paloalto:vendor:paloalto https://security.paloaltonetworks.com/PAN-SA-2026-0901") >= 0);
         backend.toggleAllSeverities();
 
         // It opens on the vendor's own site, and its details are found by
@@ -849,7 +851,7 @@ private slots:
 
         // A watchlist word for the vendor marks its advisories, whatever their titles.
         QVERIFY(backend.addWord("cisco"));
-        QCOMPARE(backend.vulns()->get(rowOf(backend.vulns(), "adv:cisco:https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-madeup-bypass-Zz9Yy8")).value("watched").toBool(), true);
+        QCOMPARE(backend.vulns()->get(rowOf(backend.vulns(), "adv:cisco:vendor:cisco https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-madeup-bypass-Zz9Yy8")).value("watched").toBool(), true);
         QCOMPARE(paloAlto.value("watched").toBool(), false);
 
         // Turned off, its rows go, and the choice is kept.
