@@ -52,7 +52,8 @@ int main(int argc, char *argv[]) {
     arguments.addOption(fetch);
     arguments.addOption(status);
     const QCommandLineOption install(
-        "install", "Add SecOps to the app launcher, running this file, with the units of the background fetch.");
+        "install", "Add SecOps to the app launcher, with the units of the background fetch. An AppImage is copied to "
+                   "~/.local/share/secops first, and the launcher runs the copy.");
     const QCommandLineOption uninstall("uninstall", "Take SecOps out of the app launcher again.");
     arguments.addOption(install);
     arguments.addOption(uninstall);
@@ -60,13 +61,25 @@ int main(int argc, char *argv[]) {
 
     if (arguments.isSet(install) || arguments.isSet(uninstall)) {
         const QString directory = Launcher::dataDirectory();
-        const QString problem = arguments.isSet(install) ? Launcher::install(directory, Launcher::program())
-                                                         : Launcher::uninstall(directory);
+        QString program = Launcher::program();
+        QString problem;
+        if (arguments.isSet(install)) {
+            // An AppImage is kept where the launcher can count on it, not where
+            // it was downloaded.
+            if (const QString image = Launcher::image(); !image.isEmpty()) {
+                problem = Launcher::keep(directory, image);
+                program = Launcher::keptImage(directory);
+            }
+            if (problem.isEmpty())
+                problem = Launcher::install(directory, program);
+        } else {
+            problem = Launcher::uninstall(directory);
+        }
         QTextStream out(problem.isEmpty() ? stdout : stderr);
         if (!problem.isEmpty())
             out << problem << '\n';
         else if (arguments.isSet(install))
-            out << "SecOps is in the app launcher and runs " << Launcher::program() << '\n';
+            out << "SecOps is in the app launcher and runs " << program << '\n';
         else
             out << "SecOps is out of the app launcher\n";
         return problem.isEmpty() ? 0 : 1;

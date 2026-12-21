@@ -9,6 +9,8 @@
 // does this itself.
 namespace Launcher {
 
+// The AppImage this was started from, or nothing when it was not one.
+QString image();
 // What a launcher should run: the AppImage this was started from, and the
 // binary itself when there is none.
 QString program();
@@ -19,8 +21,16 @@ QString quoted(const QString &path);
 // A path as the ExecStart line of a systemd unit wants it.
 QString unitQuoted(const QString &path);
 
-// Both return what went wrong, or nothing when it went well.
+// Where --install keeps its own copy of an AppImage, so that the launcher does
+// not depend on where the download was left.
+QString keptImage(const QString &dataDirectory);
+
+// All three return what went wrong, or nothing when it went well.
+// Copies the AppImage to keptImage(), replacing an older copy whole; nothing
+// to do when it is that copy already.
+QString keep(const QString &dataDirectory, const QString &image);
 QString install(const QString &dataDirectory, const QString &program);
+// Takes out the entry, the icon, the units and the kept copy.
 QString uninstall(const QString &dataDirectory);
 
 // The file the launcher entry install() wrote runs, or nothing when there is

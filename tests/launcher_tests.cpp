@@ -111,6 +111,55 @@ private slots:
         QCOMPARE(Launcher::program(), QCoreApplication::applicationFilePath());
     }
 
+    void keepsACopyOfTheAppImage() {
+        QTemporaryDir dir;
+        const QString data = dir.path() + "/data";
+        const QString download = dir.path() + "/SecOps-0.1.0-x86_64.AppImage";
+        const QByteArray bytes = QByteArray(3 << 20, 'a') + "end";
+        QFile file(download);
+        QVERIFY(file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size());
+        file.close();
+
+        const QString kept = Launcher::keptImage(data);
+        QCOMPARE(kept, data + "/secops/SecOps.AppImage");
+        QCOMPARE(Launcher::keep(data, download), QString());
+        QCOMPARE(read(kept), bytes);
+        QVERIFY(QFileInfo(kept).isExecutable());
+        // The download can go once it is kept.
+        QVERIFY(QFile::remove(download));
+        QVERIFY(QFileInfo::exists(kept));
+
+        // A newer one replaces it whole.
+        const QString newer = dir.path() + "/SecOps-0.2.0-x86_64.AppImage";
+        QFile next(newer);
+        QVERIFY(next.open(QIODevice::WriteOnly) && next.write("newer") == 5);
+        next.close();
+        QCOMPARE(Launcher::keep(data, newer), QString());
+        QCOMPARE(read(kept), QByteArray("newer"));
+        QCOMPARE(QDir(data + "/secops").entryList(QDir::Files), QStringList({"SecOps.AppImage"}));
+
+        // The copy, run from the launcher and installed again, is left as it is.
+        QCOMPARE(Launcher::keep(data, kept), QString());
+        QCOMPARE(read(kept), QByteArray("newer"));
+
+        // What cannot be read or written is said.
+        QVERIFY(!Launcher::keep(data, dir.path() + "/nowhere.AppImage").isEmpty());
+        QVERIFY(!Launcher::keep({}, newer).isEmpty());
+        QFile blocker(dir.path() + "/blocked");
+        QVERIFY(blocker.open(QIODevice::WriteOnly));
+        blocker.close();
+        QVERIFY(!Launcher::keep(dir.path() + "/blocked", newer).isEmpty());
+
+        // Taken out with the rest, and the store beside it left alone.
+        QFile store(data + "/secops/secops.db");
+        QVERIFY(store.open(QIODevice::WriteOnly));
+        store.close();
+        QCOMPARE(Launcher::install(data, kept), QString());
+        QCOMPARE(Launcher::uninstall(data), QString());
+        QVERIFY(!QFileInfo::exists(kept));
+        QVERIFY(QFileInfo::exists(data + "/secops/secops.db"));
+    }
+
     void knowsWhenTheLauncherRunsThisAppImage() {
         QTemporaryDir dir;
         const QString data = dir.path() + "/data";

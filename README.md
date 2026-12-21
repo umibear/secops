@@ -101,7 +101,7 @@ secops             # the briefing
 secops --offline   # what is stored, fetching nothing
 secops --fetch     # fetch what is due with no window, notify, and exit
 secops --status    # the threat level and unread counts, as JSON
-secops --install   # add this file to the app launcher; --uninstall removes it
+secops --install   # add SecOps to the app launcher; --uninstall removes it
 ```
 
 The database is `~/.local/share/secops/secops.db`. Nothing else is written, and
@@ -140,24 +140,30 @@ run it. It carries its own Qt and needs nothing installed, on a distribution
 from 2022 or later (glibc 2.35: Ubuntu 22.04, Debian 12, Fedora 36).
 
 ```sh
+curl -LO https://github.com/umibear/secops/releases/download/v<version>/SecOps-<version>-x86_64.AppImage   # or from the page
 chmod +x SecOps-*.AppImage
-./SecOps-*.AppImage
-./SecOps-*.AppImage --install     # add it to the app launcher, with its icon
+./SecOps-*.AppImage               # try it
+./SecOps-*.AppImage --install     # keep it, in the app launcher with its icon
 ```
+
+`--install` copies the AppImage to `~/.local/share/secops/SecOps.AppImage` and
+writes a launcher entry and the background timer's units under
+`~/.local/share`, all running that copy, so the download can be deleted
+afterwards. To update, download the newer one and run its `--install`: it
+replaces the copy, and the window's notice of a newer version says so.
+`--uninstall` takes out the copy and the rest, and leaves the database; turn the
+timer off first if it is on.
 
 Each release carries a `SHA256SUMS` file and a build attestation, to check a
 download against before running it:
 
 ```sh
-sha256sum --check SHA256SUMS                                    # the file arrived whole
+sha256sum --check --ignore-missing SHA256SUMS                   # the file arrived whole
 gh attestation verify SecOps-*.AppImage --repo umibear/secops   # and was built here, from this source
 ```
 
-`--install` writes a launcher entry and the background timer's units under
-`~/.local/share`, all running the file where it is, so run it again after
-moving the file or downloading a newer one: the window's notice of a newer
-version says so where the launcher runs the AppImage. `--uninstall` removes
-them; turn the timer off first if it is on.
+A file of 0 bytes is a download that stopped at GitHub's redirect: `curl` needs
+`-L` to follow it.
 
 **Arch and Omarchy**: build from source as below; `cmake --install` puts it in
 the app launcher.

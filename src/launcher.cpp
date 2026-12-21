@@ -43,13 +43,18 @@ QString escaped(QString value) {
 
 } // namespace
 
-QString Launcher::program() {
+QString Launcher::image() {
     // The AppImage runtime names the file it was started from; the binary
     // inside it lives in a mount that is gone when the app closes.
     const QString image = qEnvironmentVariable("APPIMAGE");
     if (!image.isEmpty() && QFileInfo(image).isFile())
         return QFileInfo(image).absoluteFilePath();
-    return QCoreApplication::applicationFilePath();
+    return {};
+}
+
+QString Launcher::program() {
+    const QString image = Launcher::image();
+    return image.isEmpty() ? QCoreApplication::applicationFilePath() : image;
 }
 
 QString Launcher::dataDirectory() {
@@ -74,6 +79,43 @@ QString Launcher::unitQuoted(const QString &path) {
     QString text = path;
     text.replace('\\', "\\\\").replace('"', "\\\"").replace('%', "%%").replace('$', "$$");
     return '"' + text + '"';
+}
+
+QString Launcher::keptImage(const QString &dataDirectory) {
+    return dataDirectory + "/secops/SecOps.AppImage";
+}
+
+QString Launcher::keep(const QString &dataDirectory, const QString &image) {
+    if (dataDirectory.isEmpty())
+        return "There is no data directory to install into";
+    const QString target = keptImage(dataDirectory);
+    // Run from the launcher, it is the copy already.
+    if (QFileInfo(image).canonicalFilePath() == QFileInfo(target).canonicalFilePath())
+        return {};
+    QFile source(image);
+    if (!source.open(QIODevice::ReadOnly))
+        return QString("Could not read %1: %2").arg(image, source.errorString());
+    if (!QDir().mkpath(QFileInfo(target).absolutePath()))
+        return QString("Could not create %1").arg(QFileInfo(target).absolutePath());
+    // Written beside the old copy and renamed over it, so that a launcher
+    // never finds half a file, and a copy that is running keeps its own.
+    QSaveFile copy(target);
+    copy.setDirectWriteFallback(false);
+    if (!copy.open(QIODevice::WriteOnly))
+        return QString("Could not write %1: %2").arg(target, copy.errorString());
+    while (!source.atEnd()) {
+        const QByteArray chunk = source.read(1 << 20);
+        if (source.error() != QFileDevice::NoError || copy.write(chunk) != chunk.size()) {
+            copy.cancelWriting();
+            return QString("Could not copy %1 to %2").arg(image, target);
+        }
+    }
+    const auto executable = QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner
+                            | QFileDevice::ReadGroup | QFileDevice::ExeGroup | QFileDevice::ReadOther
+                            | QFileDevice::ExeOther;
+    if (!copy.setPermissions(executable) || !copy.commit())
+        return QString("Could not write %1: %2").arg(target, copy.errorString());
+    return {};
 }
 
 QString Launcher::install(const QString &dataDirectory, const QString &program) {
@@ -114,7 +156,7 @@ QString Launcher::install(const QString &dataDirectory, const QString &program) 
 
 QString Launcher::uninstall(const QString &dataDirectory) {
     for (const QString &path : {entryPath(dataDirectory), iconPath(dataDirectory), servicePath(dataDirectory),
-                                timerPath(dataDirectory)}) {
+                                timerPath(dataDirectory), keptImage(dataDirectory)}) {
         if (QFileInfo::exists(path) && !QFile::remove(path))
             return QString("Could not remove %1").arg(path);
     }
@@ -133,6 +175,6 @@ QString Launcher::installed(const QString &dataDirectory) {
 }
 
 bool Launcher::runsThisImage(const QString &dataDirectory) {
-    const QString image = qEnvironmentVariable("APPIMAGE");
-    return !image.isEmpty() && QFileInfo(image).isFile() && installed(dataDirectory) == QFileInfo(image).absoluteFilePath();
+    const QString image = Launcher::image();
+    return !image.isEmpty() && installed(dataDirectory) == image;
 }
